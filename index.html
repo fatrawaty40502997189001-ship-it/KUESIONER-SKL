@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuesioner SKL Siswa — Pendamping e-Rapor SKL SIT (MTs Terpadu Al Ishlah)</title>
+  <!--
+    APLIKASI PENDAMPING 100% OFFLINE (TANPA INTERNET / TANPA CDN)
+    Terintegrasi langsung dengan RAPORT SKL SIT.html:
+    - Memuat 12 Kelas (290 Siswa + NISN) dan 85 Indikator SKL resmi per Jenjang (VII, VIII, IX).
+    - Output file (.json & .csv) 100% kompatibel dengan fitur "Gabung File Wali Kelas (Multi-JSON)"
+      dan "Impor Ledger CSV" pada aplikasi RAPORT SKL SIT.html.
+  -->
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET DASAR (MOBILE-FIRST & 100% OFFLINE)
+       ========================================================================= */
+    :root {
+      --emerald-950: #022c22;
+      --emerald-900: #064e3b;
+      --emerald-800: #065f46;
+      --emerald-700: #047857;
+      --emerald-600: #059669;
+      --emerald-500: #10b981;
+      --emerald-200: #a7f3d0;
+      --emerald-100: #d1fae5;
+      --emerald-50:  #ecfdf5;
+
+      --slate-900: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50:  #f8fafc;
+
+      --blue-800: #1e40af;
+      --blue-600: #2563eb;
+      --blue-500: #3b82f6;
+      --blue-300: #93c5fd;
+      --blue-100: #dbeafe;
+      --blue-50:  #eff6ff;
+
+      --amber-800: #92400e;
+      --amber-600: #d97706;
+      --amber-400: #fbbf24;
+      --amber-300: #fcd34d;
+      --amber-100: #fef3c7;
+      --amber-50:  #fffbeb;
+
+      --rose-800: #9f1239;
+      --rose-600: #e11d48;
+      --rose-500: #f43f5e;
+      --rose-300: #fda4af;
+      --rose-100: #ffe4e6;
+      --rose-50:  #fff1f2;
+
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 18px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.10);
+      --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.16);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+      background-color: var(--slate-100);
+      color: var(--slate-900);
+      font-size: 14.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       2. HEADER & NAVIGASI UTAMA
+       ========================================================================= */
+    .app-header {
+      background: linear-gradient(135deg, var(--emerald-950) 0%, var(--emerald-800) 100%);
+      color: #ffffff;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .pill-offline {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      color: #a7f3d0;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0 0;
+      font-size: 11.5px;
+      color: #a7f3d0;
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #d1fae5;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--emerald-950);
+      border-color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =========================================================================
+       3. CONTAINER, CARD & KOMPONEN UMUM
+       ========================================================================= */
+    .app-main {
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 14px 48px 14px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-soft {
+      background: linear-gradient(135deg, var(--emerald-50) 0%, #ffffff 100%);
+      border: 1px solid var(--emerald-200);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+
+    .section-desc {
+      margin: 4px 0 0 0;
+      font-size: 12.5px;
+      color: var(--slate-600);
+    }
+
+    .row-between {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .flex-gap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 680px) {
+      .grid-2, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2.stack-mobile { grid-template-columns: 1fr; }
+      .card { padding: 14px; }
+    }
+
+    @media (max-width: 440px) {
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--slate-700);
+      margin-bottom: 5px;
+    }
+
+    .input-ctrl, .select-ctrl, .textarea-ctrl {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1.5px solid var(--slate-300);
+      background: #ffffff;
+      color: var(--slate-900);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-ctrl:focus, .select-ctrl:focus, .textarea-ctrl:focus {
+      border-color: var(--emerald-600);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+    }
+
+    /* Tombol */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 11px;
+      border: 1.5px solid transparent;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    .btn-lg {
+      padding: 12px 20px;
+      font-size: 14.5px;
+      border-radius: 12px;
+    }
+
+    .btn-primary { background: var(--emerald-700); color: #ffffff; }
+    .btn-primary:hover { background: var(--emerald-600); }
+
+    .btn-blue { background: var(--blue-600); color: #ffffff; }
+    .btn-blue:hover { background: var(--blue-800); }
+
+    .btn-amber { background: var(--amber-400); color: var(--slate-900); }
+    .btn-amber:hover { background: #f59e0b; }
+
+    .btn-wa { background: #16a34a; color: #ffffff; }
+    .btn-wa:hover { background: #15803d; }
+
+    .btn-slate { background: var(--slate-100); color: var(--slate-700); border-color: var(--slate-200); }
+    .btn-slate:hover { background: var(--slate-200); }
+
+    .btn-danger-soft { background: var(--rose-50); color: var(--rose-800); border-color: var(--rose-300); }
+    .btn-danger-soft:hover { background: var(--rose-100); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .badge-green { background: var(--emerald-100); color: var(--emerald-800); }
+    .badge-blue  { background: var(--blue-100); color: var(--blue-800); }
+    .badge-amber { background: var(--amber-100); color: var(--amber-800); }
+    .badge-rose  { background: var(--rose-100); color: var(--rose-800); }
+    .badge-slate { background: var(--slate-100); color: var(--slate-700); }
+
+    /* =========================================================================
+       4. STEPPER & PEMILIH JENJANG SISWA
+       ========================================================================= */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .step-item {
+      background: #ffffff;
+      border: 1.5px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .step-item.active {
+      border-color: var(--emerald-600);
+      background: var(--emerald-50);
+    }
+
+    .step-item.done {
+      border-color: var(--emerald-300);
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--slate-200);
+      color: var(--slate-700);
+      font-weight: 800;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-item.active .step-num {
+      background: var(--emerald-700);
+      color: #ffffff;
+    }
+
+    .step-item.done .step-num {
+      background: var(--emerald-500);
+      color: #ffffff;
+    }
+
+    .step-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--slate-800);
+      line-height: 1.2;
+    }
+
+    .step-sub {
+      font-size: 10.5px;
+      color: var(--slate-500);
+    }
+
+    .grade-btn {
+      padding: 14px 10px;
+      border-radius: 13px;
+      border: 2px solid var(--slate-200);
+      background: var(--slate-50);
+      color: var(--slate-800);
+      font-weight: 800;
+      font-size: 14.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .grade-btn:hover {
+      border-color: var(--emerald-500);
+      background: var(--emerald-50);
+    }
+
+    .grade-btn.active {
+      border-color: var(--emerald-700);
+      background: var(--emerald-700);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =========================================================================
+       5. KARTU KUESIONER, PROGRESS BAR & PILIHAN SKALA (RAMAH SENTUH HP)
+       ========================================================================= */
+    .sticky-progress {
+      position: sticky;
+      top: 66px;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--slate-200);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald-600), var(--emerald-400));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .dim-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .dim-tab {
+      flex-shrink: 0;
+      border: 1.5px solid var(--slate-200);
+      background: #ffffff;
+      color: var(--slate-700);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .dim-tab.active {
+      background: var(--emerald-700);
+      border-color: var(--emerald-700);
+      color: #ffffff;
+    }
+
+    .dim-tab.complete:not(.active) {
+      border-color: var(--emerald-300);
+      background: var(--emerald-50);
+      color: var(--emerald-800);
+    }
+
+    .element-header {
+      background: var(--slate-800);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .subelement-header {
+      background: var(--emerald-50);
+      border-left: 4px solid var(--emerald-600);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--emerald-900);
+    }
+
+    .q-card {
+      background: #ffffff;
+      border: 1.5px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 14px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .q-card.answered {
+      border-color: var(--emerald-200);
+      background: #fcfefd;
+    }
+
+    .q-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .q-code {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .q-card.answered .q-code {
+      background: var(--emerald-100);
+      color: var(--emerald-800);
+    }
+
+    .q-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--slate-900);
+      line-height: 1.45;
+    }
+
+    .scale-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .scale-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .scale-btn {
+      border: 1.5px solid var(--slate-200);
+      background: var(--slate-50);
+      border-radius: 11px;
+      padding: 9px 8px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.12s ease;
+      min-height: 52px;
+    }
+
+    .scale-btn:hover {
+      border-color: var(--slate-400);
+      background: #ffffff;
+    }
+
+    .scale-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #ffffff;
+      border: 1px solid var(--slate-300);
+      color: var(--slate-700);
+    }
+
+    .scale-lbl {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .scale-short {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--slate-800);
+    }
+
+    .scale-hint {
+      font-size: 10px;
+      color: var(--slate-500);
+      margin-top: 2px;
+    }
+
+    /* Warna Aktif Skala 4, 3, 2, 1 */
+    .scale-btn.sel-4 {
+      background: var(--emerald-100);
+      border-color: var(--emerald-600);
+      box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.18);
+    }
+    .scale-btn.sel-4 .scale-num { background: var(--emerald-700); color: #fff; border-color: var(--emerald-700); }
+    .scale-btn.sel-4 .scale-short { color: var(--emerald-900); }
+
+    .scale-btn.sel-3 {
+      background: var(--blue-100);
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+    }
+    .scale-btn.sel-3 .scale-num { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
+    .scale-btn.sel-3 .scale-short { color: var(--blue-800); }
+
+    .scale-btn.sel-2 {
+      background: var(--amber-100);
+      border-color: var(--amber-600);
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.16);
+    }
+    .scale-btn.sel-2 .scale-num { background: var(--amber-600); color: #fff; border-color: var(--amber-600); }
+    .scale-btn.sel-2 .scale-short { color: var(--amber-800); }
+
+    .scale-btn.sel-1 {
+      background: var(--rose-100);
+      border-color: var(--rose-600);
+      box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.16);
+    }
+    .scale-btn.sel-1 .scale-num { background: var(--rose-600); color: #fff; border-color: var(--rose-600); }
+    .scale-btn.sel-1 .scale-short { color: var(--rose-800); }
+
+    /* =========================================================================
+       6. RINGKASAN HASIL & REKAP WALI KELAS
+       ========================================================================= */
+    .kpi-box {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      margin: 2px 0;
+    }
+
+    .kpi-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--slate-500);
+      text-transform: uppercase;
+    }
+
+    .stacked-bar {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--slate-100);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+
+    .data-table th {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--slate-200);
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--slate-100);
+      vertical-align: middle;
+    }
+
+    .guide-box {
+      background: var(--blue-50);
+      border: 1px solid var(--blue-300);
+      border-radius: 13px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--slate-800);
+    }
+
+    .guide-box ol {
+      margin: 6px 0 0 0;
+      padding-left: 20px;
+    }
+
+    .guide-box li {
+      margin-bottom: 4px;
+    }
+
+    /* =========================================================================
+       7. MODAL & TOAST NOTIFIKASI
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 18px;
+      max-width: 460px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .toast-wrap {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    @keyframes toastIn {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .toast-item {
+      animation: toastIn 0.2s ease-out forwards;
+      pointer-events: auto;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .toast-success { background: var(--emerald-700); }
+    .toast-info    { background: var(--slate-800); }
+    .toast-error   { background: var(--rose-600); }
+
+    /* =========================================================================
+       8. MODE CETAK BUKTI PENGISIAN KUESIONER
+       ========================================================================= */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; font-size: 12px; }
+      .app-main { max-width: none; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       HEADER APLIKASI PENDAMPING KUESIONER SKL
+       ======================================================================= -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand-box">
+        <div class="brand-logo" id="brand-logo-mount">
+          <!-- Logo Yayasan Al Ishlah -->
+        </div>
+        <div>
+          <h1 class="brand-title">
+            <span>Kuesioner SKL Siswa</span>
+            <span class="pill-offline">Pendamping e-Rapor SIT</span>
+          </h1>
+          <p class="brand-sub">MTs Terpadu Al Ishlah Gorontalo • Sesuai Capaian Kelas VII, VIII &amp; IX</p>
+        </div>
+      </div>
+
+      <nav class="mode-switch">
+        <button id="nav-siswa" class="mode-btn active" onclick="switchAppMode('siswa')">📝 Isi Kuesioner (Siswa)</button>
+        <button id="nav-walikelas" class="mode-btn" onclick="switchAppMode('walikelas')">👩‍🏫 Rekap Wali Kelas</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       KONTEN UTAMA
+       ======================================================================= -->
+  <main class="app-main">
+
+    <!-- =====================================================================
+         MODE 1: HALAMAN PENGISIAN KUESIONER OLEH SISWA
+         ===================================================================== -->
+    <section id="mode-siswa" class="stack">
+
+      <!-- STEPPER 3 LANGKAH -->
+      <div class="stepper no-print">
+        <div id="step-btn-1" class="step-item active" onclick="goToStudentStep(1)">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-label">Identitas</div>
+            <div class="step-sub">Pilih Kelas &amp; Nama</div>
+          </div>
+        </div>
+        <div id="step-btn-2" class="step-item" onclick="goToStudentStep(2)">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-label">Isi Kuesioner</div>
+            <div id="step-2-sub" class="step-sub">83 Capaian SKL</div>
+          </div>
+        </div>
+        <div id="step-btn-3" class="step-item" onclick="goToStudentStep(3)">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-label">Kirim Hasil</div>
+            <div class="step-sub">File untuk Wali Kelas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LANGKAH 1: PILIH IDENTITAS SISWA -->
+      <div id="student-step-1" class="stack">
+        <div class="card card-soft">
+          <h2 class="section-title" style="color: var(--emerald-950);">Assalamu'alaikum Warahmatullahi wabarakatuh! Yuk Isi Refleksi Capaian SKL Kamu</h2>
+          <p class="section-desc" style="color: var(--slate-700); margin-top: 6px;">
+            Kuesioner ini bertujuan membantu Wali Kelas mengetahui perkembangan ibadah, akhlak, kemandirian, dan keterampilanmu selama semester ini.
+            <strong>Jawablah dengan jujur sesuai keadaan dirimu yang sebenarnya.</strong> Jawabanmu otomatis tersimpan di perangkat ini.
+          </p>
+        </div>
+
+        <div class="card stack">
+          <div>
+            <label class="form-label">1. Pilih Jenjang Kelasmu</label>
+            <div class="grid-3">
+              <button id="stu-grade-VII" class="grade-btn active" onclick="selectStudentGrade('VII')">KELAS VII<div style="font-size:11px; font-weight:600; opacity:0.85;">Capaian SKL VII</div></button>
+              <button id="stu-grade-VIII" class="grade-btn" onclick="selectStudentGrade('VIII')">KELAS VIII<div style="font-size:11px; font-weight:600; opacity:0.85;">Capaian SKL VIII</div></button>
+              <button id="stu-grade-IX" class="grade-btn" onclick="selectStudentGrade('IX')">KELAS IX<div style="font-size:11px; font-weight:600; opacity:0.85;">Capaian SKL IX</div></button>
+            </div>
+          </div>
+
+          <div class="grid-2 stack-mobile">
+            <div>
+              <label class="form-label" for="stu-class-select">2. Pilih Rombel / Kelas</label>
+              <select id="stu-class-select" class="select-ctrl" onchange="onStudentClassChange(this.value)"></select>
+            </div>
+            <div>
+              <label class="form-label" for="stu-name-select">3. Pilih Nama Lengkapmu</label>
+              <select id="stu-name-select" class="select-ctrl" onchange="onStudentNameSelect(this.value)"></select>
+            </div>
+          </div>
+
+          <!-- Input Manual jika rombel belum ada di daftar -->
+          <div id="manual-class-box" class="hidden" style="background: var(--blue-50); border: 1px solid var(--blue-300); padding: 12px; border-radius: 12px;">
+            <label class="form-label" for="manual-stu-class">Ketik Nama Rombel / Kelasmu</label>
+            <input type="text" id="manual-stu-class" class="input-ctrl" placeholder="Contoh: VII Umar bin Khattab" oninput="onManualClassChange(this.value)" />
+          </div>
+
+          <!-- Input Manual jika siswa tidak ada di daftar -->
+          <div id="manual-student-box" class="hidden grid-2 stack-mobile" style="background: var(--amber-50); border: 1px solid var(--amber-300); padding: 12px; border-radius: 12px;">
+            <div>
+              <label class="form-label" for="manual-stu-name">Ketik Nama Lengkapmu</label>
+              <input type="text" id="manual-stu-name" class="input-ctrl" placeholder="Contoh: Muhammad Fatih..." oninput="onManualIdentityChange()" />
+            </div>
+            <div>
+              <label class="form-label" for="manual-stu-nisn">NISN (Opsional)</label>
+              <input type="text" id="manual-stu-nisn" class="input-ctrl" placeholder="Contoh: 314..." oninput="onManualIdentityChange()" />
+            </div>
+          </div>
+
+          <!-- Ringkasan Identitas Terpilih -->
+          <div id="selected-identity-preview" style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 12px; padding: 12px 14px;" class="row-between">
+            <div>
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--slate-500);">DATA PESERTA DIDIK TERPILIH</div>
+              <div id="id-prev-name" style="font-size: 15.5px; font-weight: 800; color: var(--emerald-900);">-</div>
+              <div id="id-prev-meta" style="font-size: 12px; color: var(--slate-600);">-</div>
+            </div>
+            <span id="id-prev-grade" class="badge badge-green">SKL Jenjang VII • 85 Pertanyaan</span>
+          </div>
+
+          <!-- Panduan Skala Penilaian -->
+          <div style="border-top: 1px solid var(--slate-100); padding-top: 12px;">
+            <div style="font-size: 12.5px; font-weight: 800; color: var(--slate-700); margin-bottom: 8px;">📌 Arti Pilihan Jawaban (Skala 1 – 4):</div>
+            <div class="grid-4">
+              <div style="background: var(--emerald-50); border: 1px solid var(--emerald-200); border-radius: 10px; padding: 9px;">
+                <div style="font-weight: 800; color: var(--emerald-800); font-size: 13px;">4 — SAB</div>
+                <div style="font-size: 11px; color: var(--slate-700);"><strong>Sangat Berkembang:</strong> Sudah rutin &amp; mandiri tanpa diingatkan.</div>
+              </div>
+              <div style="background: var(--blue-50); border: 1px solid var(--blue-300); border-radius: 10px; padding: 9px;">
+                <div style="font-weight: 800; color: var(--blue-800); font-size: 13px;">3 — BSH</div>
+                <div style="font-size: 11px; color: var(--slate-700);"><strong>Sesuai Harapan:</strong> Sudah mampu &amp; sering dilakukan dengan baik.</div>
+              </div>
+              <div style="background: var(--amber-50); border: 1px solid var(--amber-300); border-radius: 10px; padding: 9px;">
+                <div style="font-weight: 800; color: var(--amber-800); font-size: 13px;">2 — SB</div>
+                <div style="font-size: 11px; color: var(--slate-700);"><strong>Sedang Berkembang:</strong> Masih berlatih / kadang perlu diingatkan.</div>
+              </div>
+              <div style="background: var(--rose-50); border: 1px solid var(--rose-300); border-radius: 10px; padding: 9px;">
+                <div style="font-weight: 800; color: var(--rose-800); font-size: 13px;">1 — MB</div>
+                <div style="font-size: 11px; color: var(--slate-700);"><strong>Mulai Berkembang:</strong> Baru mengenal / belum terbiasa dilakukan.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-between" style="padding-top: 6px;">
+            <button class="btn btn-danger-soft btn-sm" onclick="askResetStudentForm()">↺ Mulai Ulang Jawaban</button>
+            <button class="btn btn-primary btn-lg" onclick="startQuestionnaire()">Mulai Isi Kuesioner →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LANGKAH 2: PENGISIAN 85 INDIKATOR PER DIMENSI (A - F) -->
+      <div id="student-step-2" class="hidden stack">
+        <!-- Sticky Progress Bar & Filter Dimensi -->
+        <div class="sticky-progress no-print">
+          <div class="row-between">
+            <div>
+              <span id="prog-student-name" style="font-weight: 800; color: var(--emerald-900); font-size: 13.5px;">-</span>
+              <span id="prog-student-class" class="badge badge-blue" style="margin-left: 6px;">-</span>
+            </div>
+            <div class="flex-gap">
+              <span id="prog-counter" style="font-size: 12.5px; font-weight: 800; color: var(--emerald-700);">0 / 85 (0%)</span>
+              <button id="btn-filter-unanswered" class="btn btn-slate btn-sm" onclick="toggleUnansweredFilter()">🔍 Belum Dijawab</button>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div id="prog-bar-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="dim-tabs-mount" class="dim-tabs" style="margin-top: 10px;"></div>
+        </div>
+
+        <!-- Judul Dimensi Aktif -->
+        <div class="card card-soft" style="padding: 14px 16px;">
+          <div class="row-between">
+            <div>
+              <div id="active-dim-badge" class="badge badge-green" style="margin-bottom: 4px;">DIMENSI A</div>
+              <h3 id="active-dim-title" class="section-title" style="font-size: 15.5px;">-</h3>
+            </div>
+            <span id="active-dim-progress" class="badge badge-slate">0 / 0</span>
+          </div>
+        </div>
+
+        <!-- Daftar Pertanyaan Indikator -->
+        <div id="questions-mount" class="stack"></div>
+
+        <!-- Navigasi Bawah antar Dimensi -->
+        <div class="card row-between no-print">
+          <button id="btn-prev-dim" class="btn btn-slate" onclick="stepDimension(-1)">← Dimensi Sebelumnya</button>
+          <div class="flex-gap">
+            <button id="btn-next-dim" class="btn btn-primary" onclick="stepDimension(1)">Dimensi Berikutnya →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LANGKAH 3: REFLEKSI, RINGKASAN & KIRIM FILE KE WALI KELAS -->
+      <div id="student-step-3" class="hidden stack">
+        <!-- Kartu Identitas & Kelengkapan -->
+        <div class="card card-soft">
+          <div class="row-between">
+            <div>
+              <div style="font-size: 11.5px; font-weight: 800; color: var(--emerald-800); text-transform: uppercase;">HASIL KUESIONER PENILAIAN DIRI SKL</div>
+              <h2 id="res-student-name" class="section-title" style="font-size: 20px; margin-top: 2px;">-</h2>
+              <div id="res-student-meta" style="font-size: 13px; color: var(--slate-700); margin-top: 2px;">-</div>
+            </div>
+            <div id="res-status-badge" class="badge badge-green" style="font-size: 13px; padding: 6px 14px;">Lengkap 85/85</div>
+          </div>
+        </div>
+
+        <!-- Peringatan jika masih ada indikator kosong -->
+        <div id="res-incomplete-alert" class="hidden card" style="background: var(--amber-50); border-color: var(--amber-400);">
+          <div class="row-between">
+            <div>
+              <strong style="color: var(--amber-800);">⚠️ Masih ada beberapa pernyataan yang belum dijawab!</strong>
+              <p id="res-incomplete-text" style="margin: 3px 0 0 0; font-size: 12.5px; color: var(--slate-700);"></p>
+            </div>
+            <button class="btn btn-amber btn-sm" onclick="jumpToFirstUnanswered()">Lengkapi Sekarang →</button>
+          </div>
+        </div>
+
+        <!-- Catatan Refleksi Siswa (Membantu Wali Kelas Memverifikasi) -->
+        <div class="card">
+          <label class="form-label" for="stu-reflection-input">💬 Catatan Refleksi Diri / Hafalan / Prestasi (Opsional — untuk dibaca Wali Kelas)</label>
+          <textarea id="stu-reflection-input" rows="3" class="textarea-ctrl" placeholder="Contoh: Alhamdulillah semester ini saya sudah hafal Juz 30 dan mengikuti lomba pramuka. Hal yang ingin saya tingkatkan adalah sholat sunnah dhuha." oninput="onReflectionChange(this.value)"></textarea>
+        </div>
+
+        <!-- KPI Ringkasan Nilai -->
+        <div class="grid-4" id="res-kpi-mount"></div>
+
+        <!-- Grafik Distribusi per Dimensi -->
+        <div class="card stack" style="gap: 10px;">
+          <h3 class="section-title" style="font-size: 15px;">Ringkasan Capaian per Dimensi (A – F)</h3>
+          <div id="res-dim-bars" class="stack" style="gap: 10px;"></div>
+        </div>
+
+        <!-- AKSI KIRIM KE WALI KELAS (TERINTEGRASI LANGSUNG KE RAPORT SKL SIT.html) -->
+        <div class="card stack no-print" style="border: 2px solid var(--emerald-600);">
+          <div>
+            <h3 class="section-title" style="color: var(--emerald-900);">📤 Kirim Hasil Kuesioner ke Wali Kelas</h3>
+            <p class="section-desc">
+              Pilih cara termudah: klik <strong>Kirim Langsung via WhatsApp</strong> (otomatis membawa Link/Kode hasil tanpa perlu melampirkan file), atau unduh file <code>.json</code> untuk diimpor ke <strong>RAPORT SKL SIT.html</strong>.
+            </p>
+          </div>
+
+          <div class="grid-2 stack-mobile">
+            <button class="btn btn-wa btn-lg" onclick="shareSummaryToWhatsApp()">
+              💬 1. Kirim Hasil via WhatsApp (Link/Kode)
+            </button>
+            <button class="btn btn-primary btn-lg" onclick="downloadStudentJSON()">
+              📦 2. Unduh File untuk Wali Kelas (.json)
+            </button>
+            <button class="btn btn-blue" onclick="downloadStudentCSV()">
+              📊 Unduh Format Excel / Ledger (.csv)
+            </button>
+            <button class="btn btn-slate" onclick="copySummaryText()">
+              🔗 Salin Pesan &amp; Kode Hasil
+            </button>
+          </div>
+
+          <div class="row-between" style="padding-top: 8px; border-top: 1px solid var(--slate-100);">
+            <button class="btn btn-slate btn-sm" onclick="goToStudentStep(2)">← Periksa Kembali Jawaban</button>
+            <div class="flex-gap">
+              <button class="btn btn-slate btn-sm" onclick="window.print()">🖨️ Cetak Bukti Kuesioner</button>
+              <button class="btn btn-danger-soft btn-sm" onclick="askResetStudentForm()">Isi untuk Siswa Lain</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =====================================================================
+         MODE 2: REKAP & PENGGABUNGAN KUESIONER UNTUK WALI KELAS
+         ===================================================================== -->
+    <section id="mode-walikelas" class="hidden stack">
+      <div class="card card-soft">
+        <h2 class="section-title" style="color: var(--emerald-950);">👩‍🏫 Pusat Rekap &amp; Verifikasi Kuesioner Siswa (Khusus Wali Kelas)</h2>
+        <p class="section-desc" style="color: var(--slate-700); margin-top: 4px;">
+          Gunakan halaman ini untuk meninjau hasil kuesioner yang dikirimkan siswa, membaca catatan refleksi mereka, lalu mengekspornya menjadi <strong>1 file gabungan</strong> untuk dimasukkan ke aplikasi <strong>RAPORT SKL SIT.html</strong>.
+        </p>
+      </div>
+
+      <!-- Panduan Integrasi ke RAPORT SKL SIT.html -->
+      <div class="guide-box">
+        <strong>📌 Cara Cepat Memasukkan Hasil Kuesioner Siswa ke Aplikasi <code>RAPORT SKL SIT.html</code>:</strong>
+        <ol>
+          <li><strong>Via Link / Chat WhatsApp (Paling Praktis):</strong> Klik link hasil yang dikirim siswa di WA (otomatis masuk ke daftar di bawah), atau salin-tempel pesan WA siswa yang berisi kode <code>SKL1:...</code> pada kotak di bawah → lalu klik <strong>Unduh Gabungan (.json)</strong>.</li>
+          <li><strong>Via File Multi-JSON:</strong> Buka <code>RAPORT SKL SIT.html</code> → klik <strong>🛡️ Arsip &amp; Cetak Ulang</strong> → klik <strong>🔗 Gabung File Wali Kelas (Multi-JSON)</strong> → pilih file gabungan <code>.json</code> tersebut. Seluruh nilai langsung masuk ke Ledger &amp; Rapor F4!</li>
+        </ol>
+      </div>
+
+      <!-- Panel Terima dari Link / Tempel Chat WhatsApp -->
+      <div class="card stack">
+        <div>
+          <h3 class="section-title" style="font-size: 15.5px;">1. Terima Hasil dari Link / Chat WhatsApp Siswa</h3>
+          <p class="section-desc">Tempel 1 atau banyak pesan WhatsApp siswa sekaligus (yang memuat kode <code>SKL1:...</code> atau link hasil), lalu klik tombol proses.</p>
+        </div>
+        <textarea id="teacher-paste-input" rows="3" class="textarea-ctrl" placeholder="Tempel pesan WhatsApp atau kode SKL1:... dari siswa di sini (bisa banyak siswa sekaligus)..."></textarea>
+        <div class="flex-gap">
+          <button class="btn btn-wa" onclick="importFromPastedMessages()">✨ Baca Kode / Link WA &amp; Masukkan ke Rekap</button>
+          <button class="btn btn-slate btn-sm" onclick="document.getElementById('teacher-paste-input').value=''">Bersihkan Kotak</button>
+        </div>
+      </div>
+
+      <!-- Panel Unggah Multi-JSON Siswa -->
+      <div class="card stack">
+        <div class="row-between">
+          <div>
+            <h3 class="section-title" style="font-size: 15.5px;">2. Atau Unggah File Hasil Kuesioner Siswa (.json)</h3>
+            <p class="section-desc">Anda juga bisa memilih banyak file <code>.json</code> dari siswa dalam satu kali klik.</p>
+          </div>
+          <div class="flex-gap">
+            <label class="btn btn-primary">
+              📂 Pilih File Kuesioner Siswa (Multi-JSON)
+              <input type="file" accept=".json" multiple class="hidden" onchange="importStudentJSONFiles(event)" />
+            </label>
+            <button class="btn btn-danger-soft btn-sm" onclick="clearTeacherSubmissions()">Kosongkan Daftar</button>
+          </div>
+        </div>
+
+        <div id="teacher-summary-bar" class="hidden row-between" style="background: var(--emerald-50); border: 1px solid var(--emerald-200); border-radius: 12px; padding: 12px 14px;">
+          <div id="teacher-summary-text" style="font-weight: 800; color: var(--emerald-900); font-size: 13.5px;">0 siswa dimuat</div>
+          <div class="flex-gap">
+            <button class="btn btn-primary btn-sm" onclick="exportCombinedForRaportJSON()">📦 Unduh Gabungan untuk RAPORT SKL (.json)</button>
+            <button class="btn btn-blue btn-sm" onclick="exportCombinedForRaportCSV()">📊 Unduh Gabungan Ledger Excel (.csv)</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="text-align: center; width: 42px;">No</th>
+                <th>Nama Siswa &amp; NISN</th>
+                <th>Kelas</th>
+                <th style="text-align: center;">Terisi</th>
+                <th style="text-align: center;">SAB (4)</th>
+                <th style="text-align: center;">BSH (3)</th>
+                <th style="text-align: center;">SB (2)</th>
+                <th style="text-align: center;">MB (1)</th>
+                <th style="text-align: center;">Indeks</th>
+                <th>Refleksi Siswa</th>
+                <th style="text-align: right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="teacher-table-tbody">
+              <tr>
+                <td colspan="11" style="text-align: center; padding: 28px; color: var(--slate-500);">
+                  Belum ada file kuesioner siswa yang diunggah. Klik tombol <strong>Pilih File Kuesioner Siswa</strong> di atas.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL KONFIRMASI (TANPA ALERT/CONFIRM BAWAAN BROWSER) -->
+  <div id="modal-confirm" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <h3 id="confirm-title" class="section-title" style="margin-bottom: 8px;">Konfirmasi</h3>
+      <p id="confirm-msg" style="font-size: 13.5px; color: var(--slate-600); margin: 0 0 18px 0;"></p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn btn-slate btn-sm" onclick="closeModal('modal-confirm')">Batal</button>
+        <button id="confirm-ok" class="btn btn-primary btn-sm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast-container" class="toast-wrap no-print"></div>
+
+  <!-- =======================================================================
+       JAVASCRIPT UTAMA (DATA IDENTIK 100% DENGAN RAPORT SKL SIT.html)
+       ======================================================================= -->
+  <script>
+    const STUDENT_DRAFT_KEY = 'kuesioner_skl_siswa_alishlah_v1';
+    const TEACHER_REKAP_KEY = 'rekap_walikelas_skl_alishlah_v1';
+
+    /* LOGO YAYASAN AL ISHLAH (SVG VEKTOR OFFLINE) */
+    const LOGO_AL_ISHLAH_SVG = `
+      <svg viewBox="0 0 220 225" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;object-fit:contain;" aria-label="Logo Yayasan Al Ishlah">
+        <path d="M194 4 C194 10 183 14 183 22 C183 28 187 32 194 32 C201 32 205 28 205 22 C205 14 194 10 194 4 Z" fill="#008c3a"/>
+        <polygon points="181,32 207,32 200,38 188,38" fill="#0d1117"/>
+        <polygon points="188,38 200,38 200,158 212,167 188,167" fill="#0d1117"/>
+        <path d="M24 100 C40 42 140 42 158 100 Z" fill="#008c3a" stroke="#0d1117" stroke-width="2.5"/>
+        <polygon points="10,92 24,100 158,100 172,92 172,110 10,110" fill="#0d1117"/>
+        <path d="M10 116 H44 V144 H22 V156 H44 V167 H10 V135 H32 V126 H10 Z" fill="#0d1117"/>
+        <path d="M52 116 H64 V146 H78 V116 H90 V167 H52 V156 H78 V154 H52 Z" fill="#0d1117"/>
+        <path d="M98 116 H134 V167 H119 L116 161 L113 167 H98 Z M110 126 V156 H122 V126 Z" fill="#0d1117"/>
+        <path d="M142 116 H154 V146 H166 V116 H178 V167 H142 V156 H166 V154 H142 Z" fill="#0d1117"/>
+      </svg>
+    `;
+
+    /* =========================================================================
+       STRUKTUR RESMI INDIKATOR SKL PER JENJANG (VII: 83, VIII: 83, IX: 81)
+       DISESUAIKAN 100% DENGAN DOKUMEN CAPAIAN KELAS VII, VIII, DAN IX
+       ========================================================================= */
+    const CURRICULUM_BY_GRADE = {
+      VII: [
+        {
+          code: "A", title: "BERIMAN, BERTAKWA KEPADA TUHAN YANG MAHA ESA DAN BERAKHLAK MULIA",
+          elements: [
+            {
+              code: "AE1", title: "Beriman dan bertakwa kepada Tuhan YME",
+              subElements: [
+                { code: "SE. 1.1", title: "Rukun Iman", indicators: [
+                  { id: "A1", no: 1, text: "Menghafal, dan memahami rukun iman." },
+                  { id: "A2", no: 2, text: "Memahami, meyakini dan menghayati asmaul husna 1-40." },
+                  { id: "A3", no: 3, text: "Memahami dan meyakini keesaan serta kebesaran Allah melalui ciptaan-Nya." },
+                  { id: "A4", no: 4, text: "Membiasakan mengucapkan kalimat thayyibah sesuai situasinya." }
+                ]},
+                { code: "SE. 1.2", title: "Rukun Islam", indicators: [
+                  { id: "A5", no: 1, text: "Memahami dan melaksanakan rukun Islam." },
+                  { id: "A6", no: 2, text: "Menyebutkan dan mempraktikkan tata cara wudhu, tayamum, dan mandi wajib dengan benar." },
+                  { id: "A7", no: 3, text: "Melafalkan adzan dan iqomah dengan benar." },
+                  { id: "A8", no: 4, text: "Melaksanakan salat wajib secara tertib dan mengenal salat sunnah rawatib serta dhuha." },
+                  { id: "A9", no: 5, text: "Terbiasa puasa di bulan Ramadhan dan mengenal puasa sunnah utama (Syawal, Arafah, Asyura, Tasu'a)." },
+                  { id: "A10", no: 6, text: "Melafalkan dzikir ma'tsurat pagi-petang dan mengikuti iktikaf di masjid." },
+                  { id: "A11", no: 7, text: "Menjelaskan tata cara haji dan umrah." },
+                  { id: "A12", no: 8, text: "Merespon ajakan infak rutin, zakat, sedekah, dan kurban." }
+                ]},
+                { code: "SE. 1.3", title: "Ihsan Dalam Beribadah", indicators: [
+                  { id: "A13", no: 1, text: "Melafalkan niat ibadah karena Allah secara mandiri pada ibadah harian." },
+                  { id: "A14", no: 2, text: "Membiasakan salat dengan tertib, disiplin, dan tuma'ninah dengan bimbingan guru." }
+                ]}
+              ]
+            },
+            {
+              code: "AE2", title: "Berakhlak Mulia",
+              subElements: [
+                { code: "SE. 2.1", title: "Ihsan Dalam Beramal", indicators: [
+                  { id: "A15", no: 1, text: "Berniat baik sebelum, saat, dan setelah beramal." },
+                  { id: "A16", no: 2, text: "Berniat menjauhi dosa dan lalai serta mengenali jenisnya dalam keseharian." }
+                ]},
+                { code: "SE. 2.2", title: "Akhlak Kepada Allah dan Rasul", indicators: [
+                  { id: "A17", no: 1, text: "Mengenal dosa kecil dan besar serta dosa anggota badan (mata, lisan, telinga, tangan, kaki)." }
+                ]},
+                { code: "SE. 2.3", title: "Akhlak Kepada Diri Sendiri", indicators: [
+                  { id: "A18", no: 1, text: "Membiasakan diri menutup aurat di madrasah dan saat beribadah." },
+                  { id: "A19", no: 2, text: "Memahami dan melaksanakan pola hidup sehat." }
+                ]},
+                { code: "SE. 2.4", title: "Akhlak Kepada Orangtua dan Kerabat", indicators: [
+                  { id: "A20", no: 1, text: "Mengamalkan hak dan kewajiban sesuai kedudukannya kepada keluarga inti." }
+                ]},
+                { code: "SE. 2.5", title: "Akhlak Kepada Masyarakat", indicators: [
+                  { id: "A21", no: 1, text: "Terbiasa menyebarkan dan menjawab salam kepada guru dan teman." }
+                ]},
+                { code: "SE. 2.6", title: "Akhlak Kepada Lingkungan Sekitar", indicators: [
+                  { id: "A22", no: 1, text: "Terbiasa hidup bersih, tertib, dan menjaga kebersihan diri serta lingkungan kelas." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "B", title: "INKLUSIF, BERBUDAYA DAN NASIONALIS",
+          elements: [
+            {
+              code: "BE1", title: "Inklusif",
+              subElements: [
+                { code: "SE. 1.1", title: "Toleransi Beragama", indicators: [{ id: "B1", no: 1, text: "Mengenal keberagaman agama di Indonesia dan prinsip toleransi dalam Islam." }]},
+                { code: "SE. 1.2", title: "Menerima Perbedaan Individu", indicators: [{ id: "B2", no: 1, text: "Mengenal perbedaan individu (fisik, kemampuan, kepribadian, gaya belajar)." }]},
+                { code: "SE. 1.3", title: "Tanggung Jawab dalam Bermasyarakat (Multikultural)", indicators: [{ id: "B3", no: 1, text: "Menghargai keragaman suku, agama, dan ras dalam lingkungan madrasah." }]},
+                { code: "SE. 1.4", title: "Jati Diri Sebagai Warga Global", indicators: [{ id: "B4", no: 1, text: "Mengenal nilai positif perbedaan dan kedudukan dirinya sebagai warga dunia." }]}
+              ]
+            },
+            {
+              code: "BE2", title: "Berbudaya",
+              subElements: [
+                { code: "SE. 2.1", title: "Menghargai Kearifan Lokal", indicators: [{ id: "B5", no: 1, text: "Memahami kearifan lokal sebagai kekayaan budaya dan mulai melestarikannya." }]},
+                { code: "SE. 2.2", title: "Mengembangkan Budaya Positif", indicators: [{ id: "B6", no: 1, text: "Memahami makanan, pakaian, dan rumah daerah setempat." }]}
+              ]
+            },
+            {
+              code: "BE3", title: "Nasionalis",
+              subElements: [
+                { code: "SE. 3.1", title: "Cinta Tanah Air", indicators: [
+                  { id: "B7", no: 1, text: "Mengenal sejarah penjajahan dan perjuangan kemerdekaan NKRI." },
+                  { id: "B8", no: 2, text: "Memahami pentingnya kemerdekaan NKRI dari segala bentuk penjajahan." }
+                ]},
+                { code: "SE. 3.2", title: "Bela Negara", indicators: [
+                  { id: "B9", no: 1, text: "Mengenal sejarah penjajahan dan perjuangan kemerdekaan NKRI." },
+                  { id: "B10", no: 2, text: "Rajin dan khidmat mengikuti upacara serta berlatih baris-berbaris." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "C", title: "BERUKHUWAH DAN PEDULI",
+          elements: [
+            {
+              code: "CE1", title: "Berukhuwah dan Peduli",
+              subElements: [
+                { code: "SE. 1.1", title: "Ukhuwah Islamiyah", indicators: [
+                  { id: "C1", no: 1, text: "Terbiasa mempraktikkan ukhuwah Islamiyah dalam pergaulan di kelas." },
+                  { id: "C2", no: 2, text: "Berkolaborasi melakukan projek kemanusiaan untuk sesama muslim di lingkungan RT/RW sekitar madrasah atau rumah." }
+                ]},
+                { code: "SE. 1.2", title: "Ukhuwah Wathoniyah", indicators: [
+                  { id: "C3", no: 1, text: "Berpartisipasi dalam kegiatan sosial di lingkungan sekitar madrasah." },
+                  { id: "C4", no: 2, text: "Terbiasa bersikap menghormati dan memahami keberagaman dalam pergaulan di madrasah." }
+                ]},
+                { code: "SE. 1.3", title: "Ukhuwah Bashariyah", indicators: [
+                  { id: "C5", no: 1, text: "Memahami pentingnya mengedepankan persamaan dibandingkan perbedaan di antara manusia." },
+                  { id: "C6", no: 2, text: "Berlatih berkolaborasi dengan siapa saja dan mengatasi konflik secara damai dan adil." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "D", title: "BERKEPRIBADIAN MATANG",
+          elements: [
+            {
+              code: "DE1", title: "Konsep Diri",
+              subElements: [
+                { code: "SE. 1.1", title: "Mengenali diri sendiri", indicators: [{ id: "D1", no: 1, text: "Mengenal jenis kelamin dan fitrah laki-laki dan perempuan serta konsekuensi dasarnya dalam ibadah (imam, posisi shaf)." }]},
+                { code: "SE. 1.2", title: "Mengenali potensi diri", indicators: [{ id: "D2", no: 1, text: "Menyebutkan hal yang disukai, mencatat impian, serta mengenali kelebihan dan kekurangan diri." }]},
+                { code: "SE. 1.3", title: "Kemandirian", indicators: [{ id: "D3", no: 1, text: "Terbiasa belajar dengan baik, memanfaatkan waktu, serta hidup rapi dan teratur." }]},
+                { code: "SE. 1.4", title: "Kesadaran emosional", indicators: [{ id: "D4", no: 1, text: "Belajar mengendalikan emosi, menolong diri sendiri, dan berlatih tanggung jawab." }]}
+              ]
+            },
+            {
+              code: "DE2", title: "Kepemimpinan",
+              subElements: [
+                { code: "SE. 2.1", title: "Memiliki integritas (sidiq)", indicators: [{ id: "D5", no: 1, text: "Berlatih 6 sikap percaya diri berlandaskan kebenaran (berbicara, bertanya, menjawab pertanyaan, meminta tolong, meminta maaf, berterima kasih)." }]},
+                { code: "SE. 2.2", title: "Memiliki kompetensi (amanah)", indicators: [{ id: "D6", no: 1, text: "Berlatih keterampilan dan perilaku kepemimpinan di lingkungan kelas." }]},
+                { code: "SE. 2.3", title: "Komunikatif, Kerjasama (tabligh)", indicators: [{ id: "D7", no: 1, text: "Menghargai perbedaan jenis kelamin dan berlatih adab bergaul." }]},
+                { code: "SE. 2.4", title: "Visioner, visibel (fathonah)", indicators: [{ id: "D8", no: 1, text: "Menyatakan cita-cita pribadi dengan alasannya serta mengenal tujuan hidup sebagai makhluk Allah." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "E", title: "CERDAS, BERNALAR KRITIS DAN DIGITAL",
+          elements: [
+            {
+              code: "EE1", title: "Cerdas",
+              subElements: [
+                { code: "SE. 1.1", title: "Memiliki wawasan keagamaan yang luas (hafalan, Sejarah dan dunia islam, ilmuan muslim, Islamic world view)", indicators: [
+                  { id: "E1", no: 1, text: "Tilawah 2 kali khatam (kumulatif), muroja'ah juz 30, dan hafal juz 29 sesuai kaidah tajwid serta menerapkan adab memuliakan Al-Qur'an." },
+                  { id: "E2", no: 2, text: "Mengidentifikasi nilai-nilai Al-Qur'an dari surah yang dihafal." },
+                  { id: "E3", no: 3, text: "Membaca terjemahan juz 29 (separuh awal) dan menyimak tafsir juz 30 (sebagian)." },
+                  { id: "E4", no: 4, text: "Menghafal dan memahami 10 hadits arba'in sesuai dengan matan dan rawi." },
+                  { id: "E5", no: 5, text: "Memahami siroh Nabi Muhammad SAW dan Nabi ulul azmi serta mengenal 25 Nabi dan Rasul." },
+                  { id: "E6", no: 6, text: "Mengenal fase dakwah Nabi Muhammad SAW di Makkah dan Madinah." },
+                  { id: "E7", no: 7, text: "Memahami dan belajar meneladani 2 siroh sahabat yang dijamin masuk surga." },
+                  { id: "E8", no: 8, text: "Memahami sejarah Abu Bakar Ash-Shiddiq dan Umar bin Khattab." },
+                  { id: "E9", no: 9, text: "Mengenal ilmuwan muslim awal masa Bani Abbasiyah (misal Jabir bin Hayyan dan Al-Khawarizmi)." },
+                  { id: "E10", no: 10, text: "Mengenal tokoh pejuang muslim Indonesia masa awal perlawanan terhadap penjajah (misal Pangeran Diponegoro dan Tuanku Imam Bonjol)." },
+                  { id: "E11", no: 11, text: "Mengenal negara-negara berpenduduk muslim dan sebaran umat Islam di dunia." },
+                  { id: "E12", no: 12, text: "Mengamalkan fiqih thaharah (macam air dan najis, hadats, istinja')." },
+                  { id: "E13", no: 13, text: "Mengenal prinsip muamalah dan halal-haram dalam transaksi." },
+                  { id: "E14", no: 14, text: "Mengenal konsep ideologi dan pentingnya akidah sebagai pondasi berpikir." },
+                  { id: "E15", no: 15, text: "Membiasakan makanan halal dan baik (thayyib) serta mengenal label halal." }
+                ]},
+                { code: "SE. 1.2", title: "Memiliki Prestasi Akademik dan Non-akademik", indicators: [
+                  { id: "E16", no: 1, text: "Menguasai kriteria ketuntasan tujuan pembelajaran (KKTP) kelas VII." },
+                  { id: "E17", no: 2, text: "Memecahkan masalah melalui percobaan sederhana dan mengumpulkan data." },
+                  { id: "E18", no: 3, text: "Menyalurkan minat dan bakat melalui kegiatan ekstrakurikuler." }
+                ]},
+                { code: "SE. 1.3", title: "Menguasai Bahasa Asing Melalui Media Lagu dan/atau Permainan", indicators: [
+                  { id: "E19", no: 1, text: "Menggunakan teks lisan, tulisan, dan visual dalam bahasa asing pada konteks sederhana hingga beragam." },
+                  { id: "E20", no: 2, text: "Berlatih menggunakan Bahasa asing untuk berdiskusi dan menyampaikan keinginan/perasaan." },
+                  { id: "E21", no: 3, text: "Memproduksi teks tulisan dan visual sederhana dalam bahasa asing." }
+                ]},
+                { code: "SE. 1.4", title: "Melakukan Proses inkuiri, yaitu mengamati dan mengajukan pertanyaan terkait apa yang ada pada dirinya.", indicators: [
+                  { id: "E22", no: 1, text: "Mengenal langkah dasar metode ilmiah." },
+                  { id: "E23", no: 2, text: "Menyusun karya tulis ilmiah sederhana tentang permasalahan di sekitar." }
+                ]}
+              ]
+            },
+            {
+              code: "EE2", title: "Bernalar Kritis",
+              subElements: [
+                { code: "SE. 2.1", title: "Analisis dan Penalaran Logis", indicators: [
+                  { id: "E24", no: 1, text: "Mengungkapkan rasa, kesan, dan harapan terhadap pembelajaran secara jujur dan terbuka." },
+                  { id: "E25", no: 2, text: "Mengumpulkan dan mengorganisir informasi untuk memahami topik di lingkungan." }
+                ]},
+                { code: "SE. 2.2", title: "Refleksi dan Pemahaman Diri.", indicators: [
+                  { id: "E26", no: 1, text: "Mengungkapkan rasa, kesan dan hal positif/negatif serta apa saja yang diinginkan dan diharapkan dari aktifitas pembelajaran secara jujur dan terbuka dengan lisan, dan/atau tulisan." }
+                ]}
+              ]
+            },
+            {
+              code: "EE3", title: "Digital",
+              subElements: [
+                { code: "SE. 3.1", title: "Memiliki kompetensi teknologi digital.", indicators: [
+                  { id: "E27", no: 1, text: "Mengevaluasi dan menggunakan informasi dari berbagai sumber untuk mencari informasi." },
+                  { id: "E28", no: 2, text: "Menggunakan aplikasi pengolah kata, spreadsheet, dan presentasi secara efektif." }
+                ]},
+                { code: "SE. 3.2", title: "Penggunaan Teknologi Digital Secara Bijak.", indicators: [
+                  { id: "E29", no: 1, text: "Menginterpretasikan media dan membuat konten media sederhana." },
+                  { id: "E30", no: 2, text: "Bekerja kolaboratif menggunakan alat digital dengan etika kolaborasi." },
+                  { id: "E31", no: 3, text: "Menggunakan teknologi secara etis dan bertanggung jawab tentang keamanan." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "F", title: "KREATIF DAN TERAMPIL",
+          elements: [
+            {
+              code: "FE1", title: "Kreatif",
+              subElements: [
+                { code: "SE. 1.1", title: "Menghasilkan Ide/Gagasan", indicators: [{ id: "F1", no: 1, text: "Merencanakan ide atau gagasan baru dengan berkomunikasi." }]},
+                { code: "SE. 1.2", title: "Karya Inovatif", indicators: [{ id: "F2", no: 1, text: "Mengidentifikasi desain produk rekayasa teknologi tepat guna." }]},
+                { code: "SE. 1.3", title: "Bersikap Fleksibel", indicators: [{ id: "F3", no: 1, text: "Mencari solusi alternatif saat gagasan awal tidak berhasil." }]}
+              ]
+            },
+            {
+              code: "FE2", title: "Terampil",
+              subElements: [
+                { code: "SE. 2.1", title: "Wirausaha", indicators: [{ id: "F4", no: 1, text: "Mengidentifikasi potensi usaha dari lingkungan madrasah." }]},
+                { code: "SE. 2.2", title: "Manajemen Organisasi", indicators: [{ id: "F5", no: 1, text: "Berlatih merencanakan kegiatan dan bekerja sama dalam kelompok." }]},
+                { code: "SE. 2.3", title: "Keterampilan Dasar Sehari-hari", indicators: [{ id: "F6", no: 1, text: "Terampil melayani diri sendiri dan merapikan perlengkapan belajar dan kamar tidur." }]}
+              ]
+            }
+          ]
+        }
+      ],
+      VIII: [
+        {
+          code: "A", title: "BERIMAN, BERTAKWA KEPADA TUHAN YANG MAHA ESA DAN BERAKHLAK MULIA",
+          elements: [
+            {
+              code: "AE1", title: "Beriman dan bertakwa kepada Tuhan YME",
+              subElements: [
+                { code: "SE. 1.1", title: "Rukun Iman", indicators: [
+                  { id: "A1", no: 1, text: "Menghafal, dan memahami rukun iman." },
+                  { id: "A2", no: 2, text: "Memahami, meyakini dan menghayati asmaul husna 41-99." },
+                  { id: "A3", no: 3, text: "Memahami dan meyakini sifat-sifat Allah melalui fenomena alam dan diri manusia." },
+                  { id: "A4", no: 4, text: "Terbiasa mengucapkan kalimat thayyibah dengan lafal dan makna yang benar." }
+                ]},
+                { code: "SE. 1.2", title: "Rukun Islam", indicators: [
+                  { id: "A5", no: 1, text: "Memahami, melaksanakan, dan mulai menghayati rukun Islam." },
+                  { id: "A6", no: 2, text: "Menyebutkan tata cara wudhu, tayamum, dan mandi wajib dengan benar serta sunah-sunah wudhu." },
+                  { id: "A7", no: 3, text: "Melafalkan adzan dan iqomah dengan baik dan benar (makhraj dan irama)." },
+                  { id: "A8", no: 4, text: "Melaksanakan salat wajib secara tertib dan salat sunnah rawatib serta dhuha." },
+                  { id: "A9", no: 5, text: "Terbiasa puasa di bulan Ramadhan dan mulai berlatih puasa sunnah utama." },
+                  { id: "A10", no: 6, text: "Menghafal sebagian dzikir ma'tsurat melalui kegiatan iktikaf di masjid." },
+                  { id: "A11", no: 7, text: "Menjelaskan rukun haji dan umrah." },
+                  { id: "A12", no: 8, text: "Aktif merespon ajakan infak rutin, zakat, sedekah, dan kurban." }
+                ]},
+                { code: "SE. 1.3", title: "Ihsan Dalam Beribadah", indicators: [
+                  { id: "A13", no: 1, text: "Membiasakan diri berniat ibadah karena Allah pada berbagai ibadah dengan benar dan baik." },
+                  { id: "A14", no: 2, text: "Membiasakan diri mengerjakan salat dengan tertib, disiplin, dan tuma'ninah secara mandiri." }
+                ]}
+              ]
+            },
+            {
+              code: "AE2", title: "Berakhlak Mulia",
+              subElements: [
+                { code: "SE. 2.1", title: "Ihsan Dalam Beramal", indicators: [
+                  { id: "A15", no: 1, text: "Menunjukkan rasa syukur atas amal ibadah yang dilakukan." },
+                  { id: "A16", no: 2, text: "Berusaha menjauhi dosa dan lalai dalam kehidupan nyata." }
+                ]},
+                { code: "SE. 2.2", title: "Akhlak Kepada Allah dan Rasul", indicators: [{ id: "A17", no: 1, text: "Memahami akibat dosa dan berlatih menjaga anggota badan dari dosa." }]},
+                { code: "SE. 2.3", title: "Akhlak Kepada Diri Sendiri", indicators: [
+                  { id: "A18", no: 1, text: "Membiasakan diri menutup aurat sesuai ketentuan syariat di sekolah dan lingkungan." },
+                  { id: "A19", no: 2, text: "Memahami dan melaksanakan hidup sehat serta menjaga kebersihan dan kebugaran." }
+                ]},
+                { code: "SE. 2.4", title: "Akhlak Kepada Orangtua dan Kerabat", indicators: [{ id: "A20", no: 1, text: "Mengamalkan hak dan kewajiban sesuai kedudukannya kepada keluarga inti dan kerabat." }]},
+                { code: "SE. 2.5", title: "Akhlak Kepada Masyarakat", indicators: [{ id: "A21", no: 1, text: "Terbiasa menyebarkan dan menjawab salam kepada warga madrasah dan tamu." }]},
+                { code: "SE. 2.6", title: "Akhlak Kepada Lingkungan Sekitar", indicators: [{ id: "A22", no: 1, text: "Terbiasa hidup bersih, tertib, dan menjaga kebersihan diri serta lingkungan madrasah." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "B", title: "INKLUSIF, BERBUDAYA DAN NASIONALIS",
+          elements: [
+            {
+              code: "BE1", title: "Inklusif",
+              subElements: [
+                { code: "SE. 1.1", title: "Toleransi Beragama", indicators: [{ id: "B1", no: 1, text: "Memahami hak setiap orang menjalankan ibadah sesuai agamanya tanpa mencampuradukkan akidah." }]},
+                { code: "SE. 1.2", title: "Menerima Perbedaan Individu", indicators: [{ id: "B2", no: 1, text: "Memahami perbedaan individu sebagai sunnatullah." }]},
+                { code: "SE. 1.3", title: "Tanggung Jawab dalam Bermasyarakat (Multikultural)", indicators: [{ id: "B3", no: 1, text: "Menghargai keragaman suku, agama, dan ras dalam kehidupan masyarakat sekitar." }]},
+                { code: "SE. 1.4", title: "Jati Diri Sebagai Warga Global", indicators: [{ id: "B4", no: 1, text: "Melihat nilai positif dari setiap perbedaan dan mengenal peran sebagai warga global." }]}
+              ]
+            },
+            {
+              code: "BE2", title: "Berbudaya",
+              subElements: [
+                { code: "SE. 2.1", title: "Menghargai Kearifan Lokal", indicators: [{ id: "B5", no: 1, text: "Menyadari pentingnya melestarikan kearifan lokal dan terlibat dalam pelestariannya." }]},
+                { code: "SE. 2.2", title: "Mengembangkan Budaya Positif", indicators: [{ id: "B6", no: 1, text: "Memahami makanan, pakaian, rumah, bahasa, dan seni daerah setempat." }]}
+              ]
+            },
+            {
+              code: "BE3", title: "Nasionalis",
+              subElements: [
+                { code: "SE. 3.1", title: "Cinta Tanah Air", indicators: [
+                  { id: "B7", no: 1, text: "Memahami dampak penjajahan dan makna kemerdekaan NKRI." },
+                  { id: "B8", no: 2, text: "Rajin dan khidmat mengikuti upacara serta berlatih menjadi petugas upacara." }
+                ]},
+                { code: "SE. 3.2", title: "Bela Negara", indicators: [
+                  { id: "B9", no: 1, text: "Terbiasa untuk rajin dan khidmat dalam mengikuti upacara." },
+                  { id: "B10", no: 2, text: "Proaktif dalam kegiatan upacara di lingkungan sekolah dan bersemangat menjalankannya." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "C", title: "BERUKHUWAH DAN PEDULI",
+          elements: [
+            {
+              code: "CE1", title: "Berukhuwah dan Peduli",
+              subElements: [
+                { code: "SE. 1.1", title: "Ukhuwah Islamiyah", indicators: [
+                  { id: "C1", no: 1, text: "Terbiasa mempraktikkan ukhuwah Islamiyah dalam pergaulan di madrasah." },
+                  { id: "C2", no: 2, text: "Berkolaborasi melakukan projek kemanusiaan untuk sesama muslim di lingkungan kelurahan/desa tempat tinggal atau madrasah." }
+                ]},
+                { code: "SE. 1.2", title: "Ukhuwah Wathoniyah", indicators: [
+                  { id: "C3", no: 1, text: "Berpartisipasi dan mengembangkan kesadaran sosial pada kegiatan di lingkungan kelurahan/desa." },
+                  { id: "C4", no: 2, text: "Terbiasa bersikap menghormati, memahami dan menghargai keberagaman dalam pergaulan sehari-hari." }
+                ]},
+                { code: "SE. 1.3", title: "Ukhuwah Bashariyah", indicators: [
+                  { id: "C5", no: 1, text: "Menunjukkan sikap sebagai perekat di lingkungan kelas dan madrasah." },
+                  { id: "C6", no: 2, text: "Membiasakan diri berkolaborasi dengan siapa saja dan mengatasi konflik secara damai dan adil." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "D", title: "BERKEPRIBADIAN MATANG",
+          elements: [
+            {
+              code: "DE1", title: "Konsep Diri",
+              subElements: [
+                { code: "SE. 1.1", title: "Mengenali diri sendiri", indicators: [{ id: "D1", no: 1, text: "Membedakan gender sesuai fitrah dan berlatih peran individu sederhana berdasarkan gender." }]},
+                { code: "SE. 1.2", title: "Mengenali potensi diri", indicators: [{ id: "D2", no: 1, text: "Memahami tujuan hidup serta melanjutkan pengenalan kelebihan dan kekurangan diri." }]},
+                { code: "SE. 1.3", title: "Kemandirian", indicators: [{ id: "D3", no: 1, text: "Terbiasa menjaga barang miliknya dan menyelesaikan tugas dengan sedikit bantuan." }]},
+                { code: "SE. 1.4", title: "Kesadaran emosional", indicators: [{ id: "D4", no: 1, text: "Berlatih berempati serta menyadari kesalahan diri dan memperbaikinya." }]}
+              ]
+            },
+            {
+              code: "DE2", title: "Kepemimpinan",
+              subElements: [
+                { code: "SE. 2.1", title: "Memiliki integritas (sidiq)", indicators: [{ id: "D5", no: 1, text: "Mulai terbiasa melakukan 6 sikap percaya diri berlandaskan nilai kebenaran." }]},
+                { code: "SE. 2.2", title: "Memiliki kompetensi (amanah)", indicators: [{ id: "D6", no: 1, text: "Berlatih kepemimpinan di lingkungan sekolah dan mengikuti aturan lingkungan sekitar." }]},
+                { code: "SE. 2.3", title: "Komunikatif, Kerjasama (tabligh)", indicators: [{ id: "D7", no: 1, text: "Menghargai perbedaan jenis kelamin dan membangun hubungan dengan adab." }]},
+                { code: "SE. 2.4", title: "Visioner, visibel (fathonah)", indicators: [{ id: "D8", no: 1, text: "Memiliki cita-cita dan tujuan hidup sebagai makhluk Allah serta merancangnya." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "E", title: "CERDAS, BERNALAR KRITIS DAN DIGITAL",
+          elements: [
+            {
+              code: "EE1", title: "Cerdas",
+              subElements: [
+                { code: "SE. 1.1", title: "Memiliki wawasan keagamaan yang luas (hafalan, Sejarah dan dunia islam, ilmuan muslim, Islamic world view)", indicators: [
+                  { id: "E1", no: 1, text: "Tilawah 4 kali khatam (kumulatif), muroja'ah juz 30 dan 29, serta hafal sebagian surah pilihan sesuai kaidah tajwid dan adab memuliakan Al-Qur'an." },
+                  { id: "E2", no: 2, text: "Mengaitkan nilai-nilai Al-Qur'an dengan kehidupan di rumah dan madrasah." },
+                  { id: "E3", no: 3, text: "Membaca terjemahan juz 29 secara utuh dan membaca atau menyimak tafsir juz 30 (lanjutan)." },
+                  { id: "E4", no: 4, text: "Menghafal dan memahami 15 hadits arba'in sesuai dengan matan dan rawi." },
+                  { id: "E5", no: 5, text: "Mengambil pelajaran dari siroh Nabi Muhammad SAW, Nabi ulul azmi, dan 25 Nabi dan Rasul." },
+                  { id: "E6", no: 6, text: "Mengenal strategi dakwah Nabi Muhammad SAW pada periode Makkah." },
+                  { id: "E7", no: 7, text: "Memahami dan belajar meneladani 4 siroh sahabat yang dijamin masuk surga (kumulatif)." },
+                  { id: "E8", no: 8, text: "Memahami sejarah Utsman bin Affan dan Ali bin Abi Thalib (kumulatif 4 khalifah)." },
+                  { id: "E9", no: 9, text: "Mengenal ilmuwan muslim masa keemasan Bani Abbasiyah (misal Ibnu Sina, Ar-Razi, dan Ibnu Al-Haitham)." },
+                  { id: "E10", no: 10, text: "Mengenal tokoh muslim pada masa kebangkitan nasional dan ormas Islam (misal KH Ahmad Dahlan dan KH Hasyim Asy'ari)." },
+                  { id: "E11", no: 11, text: "Mengenal kondisi umat Islam di berbagai belahan dunia, termasuk isu Palestina." },
+                  { id: "E12", no: 12, text: "Mengamalkan fiqih thaharah (cara menyucikan najis dan bersuci dari hadats)." },
+                  { id: "E13", no: 13, text: "Mempelajari akad jual beli, utang piutang, dan larangan riba." },
+                  { id: "E14", no: 14, text: "Mengenal ciri ideologi yang bertentangan dengan Islam (misal sekularisme, liberalisme, ateisme)." },
+                  { id: "E15", no: 15, text: "Memilih makanan halal dan thayyib serta memahami kriterianya." }
+                ]},
+                { code: "SE. 1.2", title: "Memiliki Prestasi Akademik dan Non-akademik", indicators: [
+                  { id: "E16", no: 1, text: "Menguasai kriteria ketuntasan tujuan pembelajaran (KKTP) kelas VIII." },
+                  { id: "E17", no: 2, text: "Memecahkan masalah melalui percobaan, mengolah data, dan membuat kesimpulan." },
+                  { id: "E18", no: 3, text: "Berpartisipasi dalam lomba sesuai minat dan bakat di tingkat madrasah atau kecamatan." }
+                ]},
+                { code: "SE. 1.3", title: "Menguasai Bahasa Asing Melalui Media Lagu dan/atau Permainan", indicators: [
+                  { id: "E19", no: 1, text: "Menggunakan teks lisan, tulisan, dan visual dalam bahasa asing pada konteks beragam secara informal." },
+                  { id: "E20", no: 2, text: "Berdiskusi dalam kelompok kecil menggunakan bahasa asing." },
+                  { id: "E21", no: 3, text: "Memproduksi teks tulisan dan visual dalam bahasa asing dengan struktur yang benar." }
+                ]},
+                { code: "SE. 1.4", title: "Melakukan Proses inkuiri, yaitu mengamati dan mengajukan pertanyaan terkait apa yang ada pada dirinya.", indicators: [
+                  { id: "E22", no: 1, text: "Memahami kaidah penelitian ilmiah dan menyusun rancangan penelitian sederhana." },
+                  { id: "E23", no: 2, text: "Menyusun karya tulis ilmiah dan menawarkan solusi atas permasalahan lingkungan." }
+                ]}
+              ]
+            },
+            {
+              code: "EE2", title: "Bernalar Kritis",
+              subElements: [
+                { code: "SE. 2.1", title: "Analisis dan Penalaran Logis", indicators: [
+                  { id: "E24", no: 1, text: "Memecahkan masalah yang lebih kompleks dengan mengklarifikasi dan menginterpretasi informasi." },
+                  { id: "E25", no: 2, text: "Mengumpulkan dan menganalisis informasi secara sistematis." }
+                ]},
+                { code: "SE. 2.2", title: "Refleksi dan Pemahaman Diri.", indicators: [
+                  { id: "E26", no: 1, text: "Mengungkapkan hal positif dan negatif dari pembelajaran secara jujur dan terbuka dengan lisan atau tulisan." }
+                ]}
+              ]
+            },
+            {
+              code: "EE3", title: "Digital",
+              subElements: [
+                { code: "SE. 3.1", title: "Memiliki kompetensi teknologi digital.", indicators: [
+                  { id: "E27", no: 1, text: "Mengintegrasikan informasi dari berbagai sumber secara efektif." },
+                  { id: "E28", no: 2, text: "Menggunakan aplikasi produktivitas dan keterampilan dasar pengkodean." }
+                ]},
+                { code: "SE. 3.2", title: "Penggunaan Teknologi Digital Secara Bijak.", indicators: [
+                  { id: "E29", no: 1, text: "Membuat dan membagikan konten media dalam konteks yang beragam." },
+                  { id: "E30", no: 2, text: "Memproduksi karya bersama menggunakan platform digital dengan menjaga privasi online." },
+                  { id: "E31", no: 3, text: "Menggunakan teknologi secara etis dengan memperhatikan hak cipta dan privasi." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "F", title: "KREATIF DAN TERAMPIL",
+          elements: [
+            {
+              code: "FE1", title: "Kreatif",
+              subElements: [
+                { code: "SE. 1.1", title: "Menghasilkan Ide/Gagasan", indicators: [{ id: "F1", no: 1, text: "Melaksanakan rencana ide atau gagasan baru dengan berkomunikasi." }]},
+                { code: "SE. 1.2", title: "Karya Inovatif", indicators: [{ id: "F2", no: 1, text: "Merekonstruksi desain produk teknologi tepat guna." }]},
+                { code: "SE. 1.3", title: "Bersikap Fleksibel", indicators: [{ id: "F3", no: 1, text: "Mengadaptasi gagasan dan umpan balik untuk memperbaiki solusi." }]}
+              ]
+            },
+            {
+              code: "FE2", title: "Terampil",
+              subElements: [
+                { code: "SE. 2.1", title: "Wirausaha", indicators: [{ id: "F4", no: 1, text: "Menganalisis potensi usaha di lingkungan madrasah dan masyarakat." }]},
+                { code: "SE. 2.2", title: "Manajemen Organisasi", indicators: [{ id: "F5", no: 1, text: "Berlatih melaksanakan dan mengorganisasikan kegiatan serta bernegosiasi dan berorasi." }]},
+                { code: "SE. 2.3", title: "Keterampilan Dasar Sehari-hari", indicators: [{ id: "F6", no: 1, text: "Terampil membantu orang tua menyajikan makan dan membersihkan perlengkapan makan." }]}
+              ]
+            }
+          ]
+        }
+      ],
+      IX: [
+        {
+          code: "A", title: "BERIMAN, BERTAKWA KEPADA TUHAN YANG MAHA ESA DAN BERAKHLAK MULIA",
+          elements: [
+            {
+              code: "AE1", title: "Beriman dan bertakwa kepada Tuhan YME",
+              subElements: [
+                { code: "SE. 1.1", title: "Rukun Iman", indicators: [
+                  { id: "A1", no: 1, text: "Memahami, meyakini, dan menghayati rukun iman." },
+                  { id: "A2", no: 2, text: "Menerapkan dzikir Asmaul Husna di kehidupan sehari-hari." },
+                  { id: "A3", no: 3, text: "Memahami, meyakini, dan menghayati sifat Allah melalui ciptaan-Nya dalam kehidupan sehari-hari." },
+                  { id: "A4", no: 4, text: "Terbiasa mengucapkan kalimat thayyibah." }
+                ]},
+                { code: "SE. 1.2", title: "Rukun Islam", indicators: [
+                  { id: "A5", no: 1, text: "Memahami, melaksanakan, dan menghayati rukun Islam." },
+                  { id: "A6", no: 2, text: "Menyebutkan tata cara wudhu, tayamum, dan mandi wajib dengan benar, dapat menyebutkan sunah-sunah, dan hal-hal yang membatalkan wudhu." },
+                  { id: "A7", no: 3, text: "Melafalkan adzan dan iqomah dengan baik dan benar serta berlatih mengumandangkannya di masjid madrasah." },
+                  { id: "A8", no: 4, text: "Melaksanakan salat wajib secara tertib, dan melaksanakan salat sunnah lainnya." },
+                  { id: "A9", no: 5, text: "Terbiasa puasa di bulan Ramadhan, berlatih puasa sunnah utama seperti Syawal, Arafah, dan Asyura, Tasu'a." },
+                  { id: "A10", no: 6, text: "Menghafal dzikir ma'tsurat melalui kegiatan iktikaf di masjid." },
+                  { id: "A11", no: 7, text: "Menjelaskan rukun, wajib, dan sunnah haji dan umrah." },
+                  { id: "A12", no: 8, text: "Aktif merespon dan mengajak teman untuk berinfak rutin, zakat, sedekah, dan kurban." }
+                ]},
+                { code: "SE. 1.3", title: "Ihsan Dalam Beribadah", indicators: [
+                  { id: "A13", no: 1, text: "Membiasakan diri mengerjakan salat dengan tertib, disiplin, dan tuma'ninah." },
+                  { id: "A14", no: 2, text: "Menunjukkan perilaku syukur dari amal ibadah dan sosial yang dilakukannya." }
+                ]}
+              ]
+            },
+            {
+              code: "AE2", title: "Berakhlak Mulia",
+              subElements: [
+                { code: "SE. 2.1", title: "Ihsan Dalam Beramal", indicators: [
+                  { id: "A15", no: 1, text: "Membiasakan diri mengerjakan salat dengan tertib, disiplin, dan tuma'ninah." },
+                  { id: "A16", no: 2, text: "Menunjukkan perilaku syukur dari amal ibadah dan sosial yang dilakukannya." }
+                ]},
+                { code: "SE. 2.2", title: "Akhlak Kepada Allah dan Rasul", indicators: [{ id: "A17", no: 1, text: "Berusaha menjaga anggota badan dari berbuat dosa-dosa kecil dan besar." }]},
+                { code: "SE. 2.3", title: "Akhlak Kepada Diri Sendiri", indicators: [
+                  { id: "A18", no: 1, text: "Membiasakan diri menutup aurat." },
+                  { id: "A19", no: 2, text: "Memahami, melaksanakan dan menghayati hidup sehat sebagai amanah menjaga nikmat tubuh." }
+                ]},
+                { code: "SE. 2.4", title: "Akhlak Kepada Orangtua dan Kerabat", indicators: [{ id: "A20", no: 1, text: "Mengamalkan hak dan kewajiban sesuai kedudukannya kepada keluarga inti dan kerabat secara seimbang." }]},
+                { code: "SE. 2.5", title: "Akhlak Kepada Masyarakat", indicators: [{ id: "A21", no: 1, text: "Terbiasa menyebarkan dan menjawab salam dengan benar." }]},
+                { code: "SE. 2.6", title: "Akhlak Kepada Lingkungan Sekitar", indicators: [{ id: "A22", no: 1, text: "Terbiasa hidup bersih, tertib, menjaga kesehatan (mandi bersih), menjaga kebersihan diri dan lingkungan." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "B", title: "INKLUSIF, BERBUDAYA DAN NASIONALIS",
+          elements: [
+            {
+              code: "BE1", title: "Inklusif",
+              subElements: [
+                { code: "SE. 1.1", title: "Toleransi Beragama", indicators: [{ id: "B1", no: 1, text: "Memahami bahwa masing-masing orang berhak menjalankan ibadah sesuai dengan agamanya masing-masing." }]},
+                { code: "SE. 1.2", title: "Menerima Perbedaan Individu", indicators: [{ id: "B2", no: 1, text: "Memahami perbedaan individu merupakan sunatullah dan faktor kebaikan dalam hidup bersama." }]},
+                { code: "SE. 1.3", title: "Tanggung Jawab dalam Bermasyarakat (Multikultural)", indicators: [{ id: "B3", no: 1, text: "Menghargai adanya keragaman suku, agama dan ras dalam kehidupan masyarakat." }]},
+                { code: "SE. 1.4", title: "Jati Diri Sebagai Warga Global", indicators: [{ id: "B4", no: 1, text: "Melihat nilai positif atau kelebihan dari setiap perbedaan dan menyadari keberadaan dirinya sebagai warga global." }]}
+              ]
+            },
+            {
+              code: "BE2", title: "Berbudaya",
+              subElements: [
+                { code: "SE. 2.1", title: "Menghargai Kearifan Lokal", indicators: [{ id: "B5", no: 1, text: "Menyadari pentingnya melestarikan kearifan lokal untuk kemaslahatan hidup." }]},
+                { code: "SE. 2.2", title: "Mengembangkan Budaya Positif", indicators: [{ id: "B6", no: 1, text: "Memahami makanan, pakaian, rumah, bahasa, seni, dan nilai daerah setempat." }]}
+              ]
+            },
+            {
+              code: "BE3", title: "Nasionalis",
+              subElements: [
+                { code: "SE. 3.1", title: "Cinta Tanah Air", indicators: [{ id: "B7", no: 1, text: "Menyadari pentingnya kemerdekaan NKRI dari segala bentuk penjajahan." }]},
+                { code: "SE. 3.2", title: "Bela Negara", indicators: [{ id: "B8", no: 1, text: "Rajin dan khidmat dalam mengikuti upacara serta bersemangat menjadi petugas upacara." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "C", title: "BERUKHUWAH DAN PEDULI",
+          elements: [
+            {
+              code: "CE1", title: "Berukhuwah dan Peduli",
+              subElements: [
+                { code: "SE. 1.1", title: "Ukhuwah Islamiyah", indicators: [
+                  { id: "C1", no: 1, text: "Terbiasa mempraktikkan ukhuwah Islamiyah dalam pergaulan sehari-hari." },
+                  { id: "C2", no: 2, text: "Berkolaborasi melakukan projek kemanusiaan untuk sesama muslim di lingkungan kecamatan tempat tinggal atau sekolahnya." }
+                ]},
+                { code: "SE. 1.2", title: "Ukhuwah Wathoniyah", indicators: [
+                  { id: "C3", no: 1, text: "Mengembangkan kesadaran sosial, berpartisipasi dalam kegiatan sosial di lingkungan kecamatan." },
+                  { id: "C4", no: 2, text: "Terbiasa bersikap menghormati, memahami dan menghargai keberagaman dalam pergaulan sehari-hari." }
+                ]},
+                { code: "SE. 1.3", title: "Ukhuwah Bashariyah", indicators: [
+                  { id: "C5", no: 1, text: "Membiasakan diri menunjukkan sikap menjadi perekat di lingkungan sekitar." },
+                  { id: "C6", no: 2, text: "Membiasakan diri untuk berkolaborasi dengan siapa saja dan mengatasi konflik dengan cara yang damai dan adil." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "D", title: "BERKEPRIBADIAN MATANG",
+          elements: [
+            {
+              code: "DE1", title: "Konsep Diri",
+              subElements: [
+                { code: "SE. 1.1", title: "Mengenali diri sendiri", indicators: [{ id: "D1", no: 1, text: "Berlatih peran sesuai fitrah dan menghargai keragaman gender secara seimbang." }]},
+                { code: "SE. 1.2", title: "Mengenali potensi diri", indicators: [{ id: "D2", no: 1, text: "Menyebutkan hal-hal yang disukai diri, menemukan, mencatat keinginan/impian, mengenali kelebihan dan kekurangan diri sendiri, memahami tujuan hidup, dan menguatkan motivasi dalam setiap tindakan." }]},
+                { code: "SE. 1.3", title: "Kemandirian", indicators: [{ id: "D3", no: 1, text: "Terbiasa belajar dengan baik, memanfaatkan waktu dengan maksimal, mampu berperilaku hidup rapi dan teratur, menjaga barang miliknya serta mampu menyelesaikan tugas tanpa bantuan orang." }]},
+                { code: "SE. 1.4", title: "Kesadaran emosional", indicators: [{ id: "D4", no: 1, text: "Belajar mengendalikan emosi, menolong diri sendiri dan orang lain, memiliki rasa tanggung jawab, berlatih berempati, menyadari kesalahan diri serta berlatih memperbaikinya dan bertindak sesuai dengan kekuatan yang dimiliki diri sendiri." }]}
+              ]
+            },
+            {
+              code: "DE2", title: "Kepemimpinan",
+              subElements: [
+                { code: "SE. 2.1", title: "Memiliki integritas (sidiq)", indicators: [{ id: "D5", no: 1, text: "Terbiasa melakukan 6 sikap percaya diri berlandaskan nilai kebenaran." }]},
+                { code: "SE. 2.2", title: "Memiliki kompetensi (amanah)", indicators: [{ id: "D6", no: 1, text: "Berlatih keterampilan dan perilaku kepemimpinan serta mempraktikkannya dalam lingkungan sekolah dan berlatih di lingkungan masyarakat serta mampu mengikuti berbagai aturan di lingkungan sekitar." }]},
+                { code: "SE. 2.3", title: "Komunikatif, Kerjasama (tabligh)", indicators: [{ id: "D7", no: 1, text: "Menghargai perbedaan jenis kelamin dan membangun hubungan dengan orang lain serta adab-adab dalam tata perilakunya." }]},
+                { code: "SE. 2.4", title: "Visioner, visibel (fathonah)", indicators: [{ id: "D8", no: 1, text: "Menyatakan cita-cita pribadinya dengan menyebutkan alasannya. Memiliki cita-cita dan tujuan hidupnya sebagai makhluk Allah SWT, merancangnya, mengerti tahapan pencapaiannya serta berlatih melaksanakan peran yang harus dilakukannya." }]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "E", title: "CERDAS, BERNALAR KRITIS DAN DIGITAL",
+          elements: [
+            {
+              code: "EE1", title: "Cerdas",
+              subElements: [
+                { code: "SE. 1.1", title: "Memiliki wawasan keagamaan yang luas (hafalan, Sejarah dan dunia islam, ilmuan muslim, Islamic world view)", indicators: [
+                  { id: "E1", no: 1, text: "Tilawah 6 kali khatam (kumulatif) dan hafal juz 30, 29, surah pilihan sesuai kaidah tajwid serta mempraktikkan sikap memuliakan Al-Qur'an." },
+                  { id: "E2", no: 2, text: "Mengaitkan nilai-nilai Al-Qur'an dengan realitas kehidupan sesuai dengan tahap perkembangan." },
+                  { id: "E3", no: 3, text: "Membaca terjemahan juz 29 dan membaca dan/atau menyimak tafsir juz 30 hingga tuntas." },
+                  { id: "E4", no: 4, text: "Menghafal dan memahami 20 hadits arba'in sesuai dengan matan dan rawi." },
+                  { id: "E5", no: 5, text: "Meneladani siroh Nabi Muhammad SAW dan Nabi yang bergelar ulul azmi serta 25 Nabi dan Rasul." },
+                  { id: "E6", no: 6, text: "Mengenal strategi dakwah Nabi Muhammad SAW dalam membangun umat (periode Makkah dan Madinah)." },
+                  { id: "E7", no: 7, text: "Memahami dan belajar meneladani 6 siroh sahabat yang dijamin masuk surga (kumulatif)." },
+                  { id: "E8", no: 8, text: "Mengambil hikmah dari sejarah 4 Khulafaur Rosyidin." },
+                  { id: "E9", no: 9, text: "Mengenal ilmuwan muslim masa Bani Abbasiyah dan sumbangsihnya bagi ilmu pengetahuan." },
+                  { id: "E10", no: 10, text: "Mengenal tokoh pejuang muslim Indonesia dan perannya dalam kemerdekaan." },
+                  { id: "E11", no: 11, text: "Mengenal kondisi dunia Islam kekinian dan peran pemuda muslim." },
+                  { id: "E12", no: 12, text: "Terbiasa mengamalkan fiqih thaharah." },
+                  { id: "E13", no: 13, text: "Mempelajari fiqih muamalah dan menerapkannya dalam transaksi sederhana." },
+                  { id: "E14", no: 14, text: "Mengenal beberapa ideologi yang bertentangan dengan agama Islam dan bersikap kritis serta membentengi diri dengan ilmu." },
+                  { id: "E15", no: 15, text: "Menjadi teladan memakan makanan halal dan baik (thayyib)." }
+                ]},
+                { code: "SE. 1.2", title: "Memiliki Prestasi Akademik dan Non-akademik", indicators: [
+                  { id: "E16", no: 1, text: "Menguasai kriteria ketuntasan tujuan pembelajaran di fase D." },
+                  { id: "E17", no: 2, text: "Menunjukkan kesenangan untuk memecahkan masalah melalui rangkaian aktivitas percobaan, mengumpulkan, mengolah data, membuat kesimpulan dan menyajikannya dengan ragam penyajian produk sesuai minat." },
+                  { id: "E18", no: 3, text: "Memiliki prestasi sesuai minat dan bakat yang dimiliki." }
+                ]},
+                { code: "SE. 1.3", title: "Menguasai Bahasa Asing Melalui Media Lagu dan/atau Permainan", indicators: [
+                  { id: "E19", no: 1, text: "Menggunakan teks lisan, tulisan dan visual dalam bahasa asing untuk berinteraksi dan berkomunikasi dalam konteks yang lebih beragam dan dalam situasi formal dan informal." },
+                  { id: "E20", no: 2, text: "Menggunakan bahasa asing untuk berdiskusi dan menyampaikan keinginan/perasaan." },
+                  { id: "E21", no: 3, text: "Memproduksi teks tulisan dan visual dalam bahasa asing yang terstruktur dan kosa kata yang lebih beragam." }
+                ]},
+                { code: "SE. 1.4", title: "Melakukan Proses inkuiri, yaitu mengamati dan mengajukan pertanyaan terkait apa yang ada pada dirinya.", indicators: [
+                  { id: "E22", no: 1, text: "Menguasai landasan berpikir dan bertindak yang kokoh yang didasarkan atas pemahaman kaidah penelitian ilmiah." },
+                  { id: "E23", no: 2, text: "Melakukan aksi nyata untuk berperan aktif sebagai anggota masyarakat dan bangsa dalam berkontribusi menyelesaikan permasalahan yang berkaitan dengan dirinya dan lingkungan sekitarnya melalui karya tulis ilmiah yang disajikan dalam lingkup terbatas." }
+                ]}
+              ]
+            },
+            {
+              code: "EE2", title: "Bernalar Kritis",
+              subElements: [
+                { code: "SE. 2.1", title: "Analisis dan Penalaran Logis", indicators: [
+                  { id: "E24", no: 1, text: "Mengidentifikasi dan memecahkan masalah atau situasi kompleks tentang diri dan lingkungan yang lebih luas dengan membandingkan berbagai informasi untuk mencari penyebab masalah, mengklarifikasi, dan melakukan interpretasi informasi." },
+                  { id: "E25", no: 2, text: "Mengumpulkan, menganalisis, dan mengorganisir informasi secara sistematis untuk menghasilkan pemahaman yang lebih mendalam tentang topik atau masalah di lingkungan." }
+                ]},
+                { code: "SE. 2.2", title: "Refleksi dan Pemahaman Diri.", indicators: [
+                  { id: "E26", no: 1, text: "Mengungkapkan segala bentuk rasa, kesan dan hal positif/negatif serta apa saja yang diinginkan dan diharapkan dari aktivitas pembelajaran secara jujur dan terbuka dengan lisan, dan/atau tulisan. Dilanjutkan dengan memberikan masukan secara tertutup/terbuka." }
+                ]}
+              ]
+            },
+            {
+              code: "EE3", title: "Digital",
+              subElements: [
+                { code: "SE. 3.1", title: "Memiliki kompetensi teknologi digital.", indicators: [
+                  { id: "E27", no: 1, text: "Mengevaluasi, menggunakan, dan mengintegrasikan informasi dari berbagai sumber untuk mencari informasi secara efektif dan menganalisis keandalan sumber informasi." },
+                  { id: "E28", no: 2, text: "Menggunakan berbagai alat dan teknologi digital dengan efektif seperti aplikasi produktivitas seperti pengolah kata, spreadsheet, dan presentasi, serta keterampilan dasar dalam pengkodean, desain web, dan analisis data." }
+                ]},
+                { code: "SE. 3.2", title: "Penggunaan Teknologi Digital Secara Bijak.", indicators: [
+                  { id: "E29", no: 1, text: "Menginterpretasikan dan menggunakan media dalam konteks yang lebih beragam untuk mengembangkan keterampilan dalam membuat dan membagikan konten media." },
+                  { id: "E30", no: 2, text: "Memproduksi dan bekerja secara kolaboratif menggunakan alat dan platform digital dengan menerapkan etika berkolaborasi dan privasi online." },
+                  { id: "E31", no: 3, text: "Menggunakan teknologi secara etis dan bertanggung jawab tentang hak cipta, privasi, keamanan, keberlanjutan digital, serta masalah etika lainnya yang terkait dengan penggunaan teknologi." }
+                ]}
+              ]
+            }
+          ]
+        },
+        {
+          code: "F", title: "KREATIF DAN TERAMPIL",
+          elements: [
+            {
+              code: "FE1", title: "Kreatif",
+              subElements: [
+                { code: "SE. 1.1", title: "Menghasilkan Ide/Gagasan", indicators: [{ id: "F1", no: 1, text: "Melaksanakan rencana ide-ide/gagasan baru dengan membangun komunikasi dan berkolaborasi." }]},
+                { code: "SE. 1.2", title: "Karya Inovatif", indicators: [{ id: "F2", no: 1, text: "Mampu menghasilkan rekayasa teknologi tepat guna melalui identifikasi dan rekonstruksi desain produk dan menjelaskan keterkaitan teori, perakitan dan teknik dalam proses produksi." }]},
+                { code: "SE. 1.3", title: "Bersikap Fleksibel", indicators: [{ id: "F3", no: 1, text: "Menghasilkan solusi alternatif dengan mengadaptasi berbagai gagasan dan umpan balik untuk menghadapi situasi dan permasalahan." }]}
+              ]
+            },
+            {
+              code: "FE2", title: "Terampil",
+              subElements: [
+                { code: "SE. 2.1", title: "Wirausaha", indicators: [{ id: "F4", no: 1, text: "Menumbuhkembangkan kreativitas kewirausahaan dengan analisis potensi di lingkungan sekolah dan masyarakat sekitar." }]},
+                { code: "SE. 2.2", title: "Manajemen Organisasi", indicators: [{ id: "F5", no: 1, text: "Berlatih merencanakan, melaksanakan dan mengorganisasikan kegiatan serta kemampuan negosiasi dan orasi serta kolaborasi antar kelompok dan kemampuan agitasi (mempengaruhi kelompok lain)." }]},
+                { code: "SE. 2.3", title: "Keterampilan Dasar Sehari-hari", indicators: [{ id: "F6", no: 1, text: "Terampil melayani sendiri, membantu orang tua menyajikan makan, membersihkan perlengkapan makan dan belajar, dan merapikan perlengkapan kamar tidur." }]}
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    /* =========================================================================
+       DATA ROMBEL, WALI KELAS & NISN RESMI (SESUAI DOKUMEN CAPAIAN VII–IX)
+       ========================================================================= */
+    const OFFICIAL_NISN_MAP = {
+      'abdan khayri a kango': '0144297572',
+      'achmad wicaksono wibowo': '3137735019',
+      'ahmad najib haziiq husain': '3120134865'
+    };
+
+    const CLASS_ROSTER_DATA = [
+      {
+        kelas: "VII Abu Bakar Ash Shiddiq",
+        wali: "Rahmad Ishak, S.Pd.",
+        names: ["Abdan Khayri A Kango"]
+      },
+      {
+        kelas: "VIII Zubair bin Awwam",
+        wali: "Nurhayun Arsyad, S.Pd.",
+        names: ["Achmad Wicaksono Wibowo"]
+      },
+      {
+        kelas: "IX Sa'id bin Zaid",
+        wali: "Rianty Baharudin, S.Pd.",
+        names: ["Ahmad Najib Haziiq Husain"]
+      }
+    ];
+
+    function lookupOfficialNisn(studentName) {
+      if (!studentName) return '';
+      const key = String(studentName).trim().toLowerCase().replace(/\s+/g, ' ');
+      return OFFICIAL_NISN_MAP[key] || '';
+    }
+
+    /* =========================================================================
+       STATE APLIKASI
+       ========================================================================= */
+    let appMode = 'siswa'; // 'siswa' | 'walikelas'
+    let studentStep = 1;   // 1 | 2 | 3
+    let activeDimCode = 'A';
+    let filterUnansweredOnly = false;
+
+    let studentState = {
+      grade: 'VII',
+      kelas: CLASS_ROSTER_DATA[0].kelas,
+      isManualClass: false,
+      isManual: false,
+      name: CLASS_ROSTER_DATA[0].names[0] || '',
+      nisn: lookupOfficialNisn(CLASS_ROSTER_DATA[0].names[0] || ''),
+      scores: {},
+      reflection: ''
+    };
+
+    // Data kiriman siswa yang dimuat pada Mode Rekap Wali Kelas
+    let teacherSubmissions = [];
+
+    /* =========================================================================
+       HELPER UTILITAS
+       ========================================================================= */
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getGradeFromClass(kelasName) {
+      const upper = String(kelasName || '').trim().toUpperCase();
+      if (/^IX(\b|[^I])/.test(upper)) return 'IX';
+      if (/^VIII(\b|[^I])/.test(upper)) return 'VIII';
+      return 'VII';
+    }
+
+    function flattenIndicators(grade, dimFilter = 'ALL') {
+      const cur = CURRICULUM_BY_GRADE[grade] || CURRICULUM_BY_GRADE.VII;
+      const list = [];
+      cur.forEach(dim => {
+        if (dimFilter !== 'ALL' && dim.code !== dimFilter) return;
+        dim.elements.forEach(el => {
+          el.subElements.forEach(se => {
+            se.indicators.forEach(ind => {
+              list.push({ ...ind, dimCode: dim.code, dimTitle: dim.title, elCode: el.code, seCode: se.code });
+            });
+          });
+        });
+      });
+      return list;
+    }
+
+    function showToast(msg, type = 'success') {
+      const wrap = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      div.className = `toast-item toast-${type}`;
+      div.textContent = msg;
+      wrap.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => div.remove(), 260);
+      }, 2800);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('confirm-ok').onclick = () => {
+        closeModal('modal-confirm');
+        onOk();
+      };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(STUDENT_DRAFT_KEY, JSON.stringify(studentState));
+      } catch (e) {
+        console.error('Gagal menyimpan draf lokal:', e);
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(STUDENT_DRAFT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.grade && parsed.kelas) {
+            studentState = { ...studentState, ...parsed };
+          }
+        }
+      } catch (e) {
+        console.error('Gagal memuat draf lokal:', e);
+      }
+    }
+
+    function saveTeacherSubmissions() {
+      try {
+        localStorage.setItem(TEACHER_REKAP_KEY, JSON.stringify(teacherSubmissions));
+      } catch (e) {
+        console.error('Gagal menyimpan rekap wali kelas:', e);
+      }
+    }
+
+    function loadTeacherSubmissions() {
+      try {
+        const raw = localStorage.getItem(TEACHER_REKAP_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) teacherSubmissions = parsed;
+        }
+      } catch (e) {
+        console.error('Gagal memuat rekap wali kelas:', e);
+      }
+    }
+
+    /**
+     * Mengubah hasil kuesioner siswa menjadi kode ringkas URL-safe (SKL1:...)
+     * sehingga bisa dikirim langsung lewat Link URL atau pesan WhatsApp.
+     */
+    function encodeStudentSubmissionToToken() {
+      const allInds = flattenIndicators(studentState.grade, 'ALL');
+      const scoreDigits = allInds.map(i => {
+        const v = Number(studentState.scores[i.id] || 0);
+        return (v >= 1 && v <= 4) ? String(v) : '0';
+      }).join('');
+
+      const compact = {
+        k: studentState.kelas,
+        n: studentState.name,
+        i: studentState.nisn || '',
+        s: scoreDigits,
+        r: (studentState.reflection || '').trim().slice(0, 300)
+      };
+
+      const jsonStr = JSON.stringify(compact);
+      const b64 = btoa(unescape(encodeURIComponent(jsonStr)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+      return 'SKL1:' + b64;
+    }
+
+    /**
+     * Membaca kembali kode ringkas (SKL1:...) menjadi objek siswa lengkap (85 indikator).
+     */
+    function decodeStudentSubmissionToken(token) {
+      try {
+        if (!token || !token.startsWith('SKL1:')) return null;
+        let b64 = token.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const jsonStr = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(jsonStr);
+        if (!data || !data.n || !data.k || typeof data.s !== 'string') return null;
+
+        const grade = getGradeFromClass(data.k);
+        const allInds = flattenIndicators(grade, 'ALL');
+        const scores = {};
+        allInds.forEach((ind, idx) => {
+          const v = Number(data.s[idx] || 0);
+          if (v >= 1 && v <= 4) scores[ind.id] = v;
+        });
+
+        return {
+          name: data.n,
+          nisn: data.i || lookupOfficialNisn(data.n),
+          kelas: data.k,
+          scores,
+          reflection: data.r || ''
+        };
+      } catch (e) {
+        console.error('Gagal decode token SKL:', e);
+        return null;
+      }
+    }
+
+    function upsertTeacherSubmission(record) {
+      if (!record || !record.name || !record.kelas) return false;
+      const existingIdx = teacherSubmissions.findIndex(
+        x => x.kelas === record.kelas && x.name.toLowerCase() === record.name.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        teacherSubmissions[existingIdx] = record;
+      } else {
+        teacherSubmissions.push(record);
+      }
+      saveTeacherSubmissions();
+      return true;
+    }
+
+    function buildShareableResultLink(token) {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const base = window.location.origin + window.location.pathname;
+        return `${base}?hasil=${encodeURIComponent(token)}`;
+      }
+      return '';
+    }
+
+    /* =========================================================================
+       NAVIGASI MODE UTAMA (SISWA vs WALI KELAS)
+       ========================================================================= */
+    function switchAppMode(mode) {
+      appMode = mode;
+      document.getElementById('mode-siswa').classList.toggle('hidden', mode !== 'siswa');
+      document.getElementById('mode-walikelas').classList.toggle('hidden', mode !== 'walikelas');
+      document.getElementById('nav-siswa').classList.toggle('active', mode === 'siswa');
+      document.getElementById('nav-walikelas').classList.toggle('active', mode === 'walikelas');
+    }
+
+    /* =========================================================================
+       LANGKAH 1: PEMILIHAN IDENTITAS SISWA
+       ========================================================================= */
+    function renderIdentityStep() {
+      ['VII', 'VIII', 'IX'].forEach(g => {
+        const btn = document.getElementById(`stu-grade-${g}`);
+        if (btn) btn.classList.toggle('active', g === studentState.grade);
+      });
+
+      const classesInGrade = CLASS_ROSTER_DATA.filter(c => getGradeFromClass(c.kelas) === studentState.grade);
+      if (!studentState.isManualClass && classesInGrade.length && !classesInGrade.some(c => c.kelas === studentState.kelas)) {
+        studentState.kelas = classesInGrade[0].kelas;
+      }
+
+      const classSel = document.getElementById('stu-class-select');
+      let classOpts = classesInGrade.map(c =>
+        `<option value="${escapeHTML(c.kelas)}" ${(!studentState.isManualClass && c.kelas === studentState.kelas) ? 'selected' : ''}>${escapeHTML(c.kelas)}</option>`
+      ).join('');
+      classOpts += `<option value="__MANUAL_CLASS__" ${studentState.isManualClass ? 'selected' : ''}>➕ Rombel / Kelas lainnya (Ketik manual)</option>`;
+      classSel.innerHTML = classOpts;
+
+      const manualClassBox = document.getElementById('manual-class-box');
+      if (manualClassBox) {
+        manualClassBox.classList.toggle('hidden', !studentState.isManualClass);
+        if (studentState.isManualClass) {
+          document.getElementById('manual-stu-class').value = studentState.kelas || '';
+        }
+      }
+
+      const activeGroup = !studentState.isManualClass
+        ? (classesInGrade.find(c => c.kelas === studentState.kelas) || classesInGrade[0] || { names: [] })
+        : { names: [] };
+
+      if (studentState.isManualClass || activeGroup.names.length === 0) {
+        studentState.isManual = true;
+      }
+
+      const nameSel = document.getElementById('stu-name-select');
+      const isListed = activeGroup.names.includes(studentState.name);
+
+      let nameOpts = activeGroup.names.map((nm, idx) =>
+        `<option value="${escapeHTML(nm)}" ${(!studentState.isManual && nm === studentState.name) ? 'selected' : ''}>${idx + 1}. ${escapeHTML(nm)}</option>`
+      ).join('');
+      nameOpts += `<option value="__MANUAL__" ${studentState.isManual ? 'selected' : ''}>➕ Nama saya tidak ada di daftar (Ketik manual)</option>`;
+      nameSel.innerHTML = nameOpts;
+
+      if (!studentState.isManual && !isListed && activeGroup.names.length > 0) {
+        studentState.name = activeGroup.names[0];
+        studentState.nisn = lookupOfficialNisn(studentState.name);
+        nameSel.value = studentState.name;
+      }
+
+      const manualBox = document.getElementById('manual-student-box');
+      manualBox.classList.toggle('hidden', !studentState.isManual);
+      if (studentState.isManual) {
+        document.getElementById('manual-stu-name').value = studentState.name || '';
+        document.getElementById('manual-stu-nisn').value = studentState.nisn || '';
+      }
+
+      updateIdentityPreview();
+    }
+
+    function updateIdentityPreview() {
+      const totalInd = flattenIndicators(studentState.grade, 'ALL').length;
+      const wali = (CLASS_ROSTER_DATA.find(c => c.kelas === studentState.kelas) || {}).wali || 'Wali Kelas';
+      document.getElementById('id-prev-name').textContent = studentState.name || '(Belum diisi)';
+      document.getElementById('id-prev-meta').textContent =
+        `${studentState.kelas || '(Rombel belum diisi)'} • NISN: ${studentState.nisn || '-'} • ${wali}`;
+      document.getElementById('id-prev-grade').textContent = `SKL Jenjang ${studentState.grade} • ${totalInd} Pertanyaan`;
+      const step2Sub = document.getElementById('step-2-sub');
+      if (step2Sub) step2Sub.textContent = `${totalInd} Capaian SKL`;
+    }
+
+    function selectStudentGrade(grade) {
+      studentState.grade = grade;
+      const firstClass = CLASS_ROSTER_DATA.find(c => getGradeFromClass(c.kelas) === grade);
+      if (firstClass) {
+        studentState.isManualClass = false;
+        studentState.kelas = firstClass.kelas;
+        if (!studentState.isManual && firstClass.names.length > 0) {
+          studentState.name = firstClass.names[0];
+          studentState.nisn = lookupOfficialNisn(studentState.name);
+        }
+      } else {
+        studentState.isManualClass = true;
+        studentState.isManual = true;
+        studentState.kelas = '';
+      }
+      saveDraft();
+      renderIdentityStep();
+    }
+
+    function onStudentClassChange(kelas) {
+      if (kelas === '__MANUAL_CLASS__') {
+        studentState.isManualClass = true;
+        studentState.isManual = true;
+        studentState.kelas = '';
+      } else {
+        studentState.isManualClass = false;
+        studentState.kelas = kelas;
+        studentState.grade = getGradeFromClass(kelas);
+        const grp = CLASS_ROSTER_DATA.find(c => c.kelas === kelas);
+        if (grp && !studentState.isManual && grp.names.length > 0) {
+          studentState.name = grp.names[0];
+          studentState.nisn = lookupOfficialNisn(studentState.name);
+        }
+      }
+      saveDraft();
+      renderIdentityStep();
+    }
+
+    function onManualClassChange(val) {
+      studentState.kelas = String(val || '').trim();
+      saveDraft();
+      updateIdentityPreview();
+    }
+
+    function onStudentNameSelect(val) {
+      if (val === '__MANUAL__') {
+        studentState.isManual = true;
+        studentState.name = '';
+        studentState.nisn = '';
+      } else {
+        studentState.isManual = false;
+        studentState.name = val;
+        studentState.nisn = lookupOfficialNisn(val);
+      }
+      saveDraft();
+      renderIdentityStep();
+    }
+
+    function onManualIdentityChange() {
+      studentState.name = document.getElementById('manual-stu-name').value.trim();
+      studentState.nisn = document.getElementById('manual-stu-nisn').value.trim();
+      saveDraft();
+      updateIdentityPreview();
+    }
+
+    function startQuestionnaire() {
+      if (!studentState.kelas || !studentState.kelas.trim()) {
+        showToast('Silakan pilih atau ketik nama rombel/kelasmu terlebih dahulu.', 'error');
+        return;
+      }
+      if (!studentState.name || !studentState.name.trim()) {
+        showToast('Silakan pilih atau ketik nama lengkapmu terlebih dahulu.', 'error');
+        return;
+      }
+      goToStudentStep(2);
+    }
+
+    function goToStudentStep(step) {
+      if (step > 1 && (!studentState.name || !studentState.name.trim())) {
+        showToast('Silakan lengkapi identitasmu pada Langkah 1 terlebih dahulu.', 'error');
+        step = 1;
+      }
+      studentStep = step;
+
+      [1, 2, 3].forEach(s => {
+        document.getElementById(`student-step-${s}`).classList.toggle('hidden', s !== step);
+        const btn = document.getElementById(`step-btn-${s}`);
+        btn.classList.toggle('active', s === step);
+        btn.classList.toggle('done', s < step);
+      });
+
+      if (step === 1) renderIdentityStep();
+      if (step === 2) renderQuestionnaireStep();
+      if (step === 3) renderResultStep();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================================================================
+       LANGKAH 2: RENDER KUESIONER PER DIMENSI (A - F)
+       ========================================================================= */
+    function renderQuestionnaireStep() {
+      const cur = CURRICULUM_BY_GRADE[studentState.grade] || CURRICULUM_BY_GRADE.VII;
+      const allInds = flattenIndicators(studentState.grade, 'ALL');
+      const answeredAll = allInds.filter(i => Number(studentState.scores[i.id] || 0) > 0).length;
+      const pct = allInds.length ? Math.round((answeredAll / allInds.length) * 100) : 0;
+
+      document.getElementById('prog-student-name').textContent = studentState.name;
+      document.getElementById('prog-student-class').textContent = studentState.kelas;
+      document.getElementById('prog-counter').textContent = `${answeredAll} / ${allInds.length} (${pct}%)`;
+      document.getElementById('prog-bar-fill').style.width = pct + '%';
+
+      const filterBtn = document.getElementById('btn-filter-unanswered');
+      filterBtn.className = filterUnansweredOnly ? 'btn btn-amber btn-sm' : 'btn btn-slate btn-sm';
+      filterBtn.textContent = filterUnansweredOnly ? '✓ Tampil: Belum Dijawab' : '🔍 Belum Dijawab';
+
+      // Tab Dimensi A - F
+      const tabsHTML = cur.map(dim => {
+        const dInds = flattenIndicators(studentState.grade, dim.code);
+        const dAns = dInds.filter(i => Number(studentState.scores[i.id] || 0) > 0).length;
+        const isDone = dAns === dInds.length;
+        const isAct = dim.code === activeDimCode;
+        return `
+          <button class="dim-tab ${isAct ? 'active' : ''} ${isDone ? 'complete' : ''}" onclick="selectDimension('${dim.code}')">
+            <span>${isDone ? '✓ ' : ''}Dimensi ${dim.code}</span>
+            <span style="opacity: 0.85; font-size: 11px;">(${dAns}/${dInds.length})</span>
+          </button>
+        `;
+      }).join('');
+      document.getElementById('dim-tabs-mount').innerHTML = tabsHTML;
+
+      // Render Pertanyaan pada Dimensi Aktif
+      const activeDim = cur.find(d => d.code === activeDimCode) || cur[0];
+      const activeDimInds = flattenIndicators(studentState.grade, activeDim.code);
+      const activeDimAns = activeDimInds.filter(i => Number(studentState.scores[i.id] || 0) > 0).length;
+
+      document.getElementById('active-dim-badge').textContent = `DIMENSI ${activeDim.code} • JENJANG ${studentState.grade}`;
+      document.getElementById('active-dim-title').textContent = activeDim.title;
+      document.getElementById('active-dim-progress').textContent = `Terjawab: ${activeDimAns} / ${activeDimInds.length}`;
+
+      let html = '';
+      let visibleCount = 0;
+
+      activeDim.elements.forEach(el => {
+        let elBody = '';
+        el.subElements.forEach(se => {
+          const cards = se.indicators.map(ind => {
+            const val = Number(studentState.scores[ind.id] || 0);
+            if (filterUnansweredOnly && val > 0) return '';
+            visibleCount++;
+            return `
+              <div class="q-card ${val > 0 ? 'answered' : ''}" id="qcard-${ind.id}">
+                <div class="q-head">
+                  <span class="q-code">${escapeHTML(ind.id)}</span>
+                  <div class="q-text">${escapeHTML(ind.text)}</div>
+                </div>
+                <div class="scale-grid">
+                  ${renderScaleButton(ind.id, 4, 'SAB', 'Rutin & Mandiri', val)}
+                  ${renderScaleButton(ind.id, 3, 'BSH', 'Sudah Mampu', val)}
+                  ${renderScaleButton(ind.id, 2, 'SB',  'Masih Berlatih', val)}
+                  ${renderScaleButton(ind.id, 1, 'MB',  'Baru Mengenal', val)}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          if (cards.trim()) {
+            elBody += `
+              <div class="stack" style="gap: 10px;">
+                <div class="subelement-header">${escapeHTML(se.code)} — ${escapeHTML(se.title)}</div>
+                ${cards}
+              </div>
+            `;
+          }
+        });
+
+        if (elBody.trim()) {
+          html += `
+            <div class="stack" style="gap: 10px;">
+              <div class="element-header">
+                <span class="badge badge-green" style="background: rgba(16,185,129,0.22); color: #a7f3d0;">${escapeHTML(el.code)}</span>
+                <span>${escapeHTML(el.title)}</span>
+              </div>
+              ${elBody}
+            </div>
+          `;
+        }
+      });
+
+      if (visibleCount === 0) {
+        html = `
+          <div class="card" style="text-align: center; padding: 28px;">
+            <div style="font-size: 28px; margin-bottom: 6px;">🎉</div>
+            <div style="font-weight: 800; color: var(--emerald-800);">Semua pernyataan pada Dimensi ${activeDim.code} sudah terjawab!</div>
+            <p style="font-size: 12.5px; color: var(--slate-600); margin: 4px 0 12px 0;">Silakan lanjut ke dimensi berikutnya atau matikan filter "Belum Dijawab".</p>
+            <button class="btn btn-slate btn-sm" onclick="toggleUnansweredFilter()">Tampilkan Semua Pernyataan</button>
+          </div>
+        `;
+      }
+
+      document.getElementById('questions-mount').innerHTML = html;
+
+      // Update tombol Prev / Next Dimensi
+      const dimOrder = cur.map(d => d.code);
+      const idx = dimOrder.indexOf(activeDim.code);
+      const prevBtn = document.getElementById('btn-prev-dim');
+      const nextBtn = document.getElementById('btn-next-dim');
+
+      prevBtn.textContent = idx === 0 ? '← Kembali ke Identitas' : `← Dimensi ${dimOrder[idx - 1]}`;
+      nextBtn.textContent = idx === dimOrder.length - 1 ? 'Selesai & Lihat Hasil →' : `Lanjut ke Dimensi ${dimOrder[idx + 1]} →`;
+    }
+
+    function renderScaleButton(indId, scoreVal, shortLbl, hintLbl, currentVal) {
+      const selectedClass = currentVal === scoreVal ? `sel-${scoreVal}` : '';
+      return `
+        <button type="button" class="scale-btn ${selectedClass}" onclick="setIndicatorScore('${indId}', ${scoreVal})">
+          <span class="scale-num">${scoreVal}</span>
+          <span class="scale-lbl">
+            <span class="scale-short">${shortLbl}</span>
+            <span class="scale-hint">${hintLbl}</span>
+          </span>
+        </button>
+      `;
+    }
+
+    function setIndicatorScore(indId, val) {
+      studentState.scores[indId] = val;
+      saveDraft();
+      renderQuestionnaireStep();
+    }
+
+    function selectDimension(dimCode) {
+      activeDimCode = dimCode;
+      renderQuestionnaireStep();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleUnansweredFilter() {
+      filterUnansweredOnly = !filterUnansweredOnly;
+      renderQuestionnaireStep();
+    }
+
+    function stepDimension(delta) {
+      const cur = CURRICULUM_BY_GRADE[studentState.grade] || CURRICULUM_BY_GRADE.VII;
+      const dimOrder = cur.map(d => d.code);
+      const idx = dimOrder.indexOf(activeDimCode);
+      const nextIdx = idx + delta;
+      if (nextIdx < 0) {
+        goToStudentStep(1);
+      } else if (nextIdx >= dimOrder.length) {
+        goToStudentStep(3);
+      } else {
+        activeDimCode = dimOrder[nextIdx];
+        renderQuestionnaireStep();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function jumpToFirstUnanswered() {
+      const cur = CURRICULUM_BY_GRADE[studentState.grade] || CURRICULUM_BY_GRADE.VII;
+      for (const dim of cur) {
+        const dInds = flattenIndicators(studentState.grade, dim.code);
+        if (dInds.some(i => Number(studentState.scores[i.id] || 0) === 0)) {
+          activeDimCode = dim.code;
+          filterUnansweredOnly = true;
+          goToStudentStep(2);
+          return;
+        }
+      }
+      goToStudentStep(2);
+    }
+
+    /* =========================================================================
+       LANGKAH 3: RINGKASAN HASIL & EKSPOR UNTUK WALI KELAS
+       ========================================================================= */
+    function renderResultStep() {
+      const cur = CURRICULUM_BY_GRADE[studentState.grade] || CURRICULUM_BY_GRADE.VII;
+      const allInds = flattenIndicators(studentState.grade, 'ALL');
+      const counts = { 4: 0, 3: 0, 2: 0, 1: 0, 0: 0 };
+
+      allInds.forEach(i => {
+        const v = Number(studentState.scores[i.id] || 0);
+        counts[v] = (counts[v] || 0) + 1;
+      });
+
+      const filled = counts[4] + counts[3] + counts[2] + counts[1];
+      const missing = allInds.length - filled;
+      const avg = filled > 0
+        ? ((counts[4] * 4 + counts[3] * 3 + counts[2] * 2 + counts[1] * 1) / filled).toFixed(2)
+        : '0.00';
+
+      document.getElementById('res-student-name').textContent = studentState.name;
+      document.getElementById('res-student-meta').textContent =
+        `Kelas: ${studentState.kelas} • NISN: ${studentState.nisn || '-'} • SKL Jenjang ${studentState.grade}`;
+      document.getElementById('stu-reflection-input').value = studentState.reflection || '';
+
+      const badge = document.getElementById('res-status-badge');
+      badge.textContent = missing === 0 ? `✓ Lengkap ${filled}/${allInds.length}` : `Terisi ${filled}/${allInds.length}`;
+      badge.className = missing === 0 ? 'badge badge-green' : 'badge badge-amber';
+
+      const incAlert = document.getElementById('res-incomplete-alert');
+      if (missing > 0) {
+        incAlert.classList.remove('hidden');
+        document.getElementById('res-incomplete-text').textContent =
+          `Terdapat ${missing} pernyataan yang masih kosong. Sebaiknya lengkapi semua agar rapor SKL-mu terisi utuh.`;
+      } else {
+        incAlert.classList.add('hidden');
+      }
+
+      document.getElementById('res-kpi-mount').innerHTML = `
+        <div class="kpi-box" style="background: var(--emerald-50); border-color: var(--emerald-200);">
+          <div class="kpi-lbl">SAB (Nilai 4)</div>
+          <div class="kpi-val" style="color: var(--emerald-800);">${counts[4]}</div>
+        </div>
+        <div class="kpi-box" style="background: var(--blue-50); border-color: var(--blue-300);">
+          <div class="kpi-lbl">BSH (Nilai 3)</div>
+          <div class="kpi-val" style="color: var(--blue-800);">${counts[3]}</div>
+        </div>
+        <div class="kpi-box" style="background: var(--amber-50); border-color: var(--amber-300);">
+          <div class="kpi-lbl">SB (Nilai 2)</div>
+          <div class="kpi-val" style="color: var(--amber-800);">${counts[2]}</div>
+        </div>
+        <div class="kpi-box" style="background: var(--slate-50); border-color: var(--slate-300);">
+          <div class="kpi-lbl">Indeks Diri</div>
+          <div class="kpi-val" style="color: var(--slate-900);">${avg}</div>
+          <div style="font-size: 10.5px; color: var(--rose-600); font-weight: 700;">MB (1): ${counts[1]}</div>
+        </div>
+      `;
+
+      document.getElementById('res-dim-bars').innerHTML = cur.map(dim => {
+        const dInds = flattenIndicators(studentState.grade, dim.code);
+        const dc = { 4: 0, 3: 0, 2: 0, 1: 0 };
+        dInds.forEach(i => {
+          const v = Number(studentState.scores[i.id] || 0);
+          if (dc[v] !== undefined) dc[v]++;
+        });
+        const dtot = dc[4] + dc[3] + dc[2] + dc[1];
+        const p4 = dtot ? Math.round((dc[4] / dtot) * 100) : 0;
+        const p3 = dtot ? Math.round((dc[3] / dtot) * 100) : 0;
+        const p2 = dtot ? Math.round((dc[2] / dtot) * 100) : 0;
+        const p1 = dtot ? Math.max(0, 100 - p4 - p3 - p2) : 0;
+
+        return `
+          <div>
+            <div class="row-between" style="font-size: 12px; margin-bottom: 4px;">
+              <strong>${escapeHTML(dim.code)}. ${escapeHTML(dim.title)}</strong>
+              <span style="color: var(--slate-600); font-weight: 700;">SAB:${dc[4]} • BSH:${dc[3]} • SB:${dc[2]} • MB:${dc[1]}</span>
+            </div>
+            <div class="stacked-bar">
+              <div style="width:${p4}%; background:var(--emerald-500);"></div>
+              <div style="width:${p3}%; background:var(--blue-500);"></div>
+              <div style="width:${p2}%; background:var(--amber-400);"></div>
+              <div style="width:${p1}%; background:var(--rose-500);"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function onReflectionChange(val) {
+      studentState.reflection = val;
+      saveDraft();
+    }
+
+    /**
+     * Membuat Payload JSON yang 100% kompatibel dengan fungsi mergeClassBackupsJSON()
+     * di dalam aplikasi RAPORT SKL SIT.html!
+     */
+    function buildStudentPayload() {
+      return {
+        type: 'SKL_STUDENT_QUESTIONNAIRE',
+        exportedAt: new Date().toISOString(),
+        kelas: studentState.kelas,
+        grade: studentState.grade,
+        students: [
+          {
+            name: studentState.name,
+            nisn: studentState.nisn || '',
+            kelas: studentState.kelas,
+            scores: studentState.scores || {},
+            reflection: studentState.reflection || ''
+          }
+        ]
+      };
+    }
+
+    function downloadStudentJSON() {
+      const payload = buildStudentPayload();
+      const safeName = studentState.name.replace(/[^A-Za-z0-9]+/g, '_');
+      const safeKelas = studentState.kelas.replace(/[^A-Za-z0-9]+/g, '_');
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Kuesioner_SKL_${safeKelas}_${safeName}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File hasil kuesioner (.json) berhasil diunduh! Kirimkan ke Wali Kelas.');
+    }
+
+    /**
+     * Format CSV yang 100% kompatibel dengan importLedgerCSV() di RAPORT SKL SIT.html
+     */
+    function downloadStudentCSV() {
+      const allInds = flattenIndicators(studentState.grade, 'ALL');
+      const headers = ['Nama Siswa', 'NISN', 'Kelas', ...allInds.map(i => i.id)];
+      const row = [
+        studentState.name,
+        studentState.nisn || '',
+        studentState.kelas,
+        ...allInds.map(i => studentState.scores[i.id] || '')
+      ];
+      const csv = '\uFEFF'
+        + headers.map(h => `"${h}"`).join(',') + '\n'
+        + row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+
+      const safeName = studentState.name.replace(/[^A-Za-z0-9]+/g, '_');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Kuesioner_SKL_${safeName}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File CSV (kompatibel Excel & RAPORT SKL) berhasil diunduh!');
+    }
+
+    function buildSummaryPlainText() {
+      const allInds = flattenIndicators(studentState.grade, 'ALL');
+      const counts = { 4: 0, 3: 0, 2: 0, 1: 0 };
+      allInds.forEach(i => {
+        const v = Number(studentState.scores[i.id] || 0);
+        if (counts[v] !== undefined) counts[v]++;
+      });
+      const filled = counts[4] + counts[3] + counts[2] + counts[1];
+      const avg = filled ? ((counts[4] * 4 + counts[3] * 3 + counts[2] * 2 + counts[1] * 1) / filled).toFixed(2) : '0.00';
+      const token = encodeStudentSubmissionToToken();
+      const link = buildShareableResultLink(token);
+
+      let text = `Assalamu'alaikum Ustadz/Ustadzah Wali Kelas,\n`;
+      text += `Berikut hasil Kuesioner Penilaian Diri SKL saya:\n\n`;
+      text += `Nama  : ${studentState.name}\n`;
+      text += `NISN  : ${studentState.nisn || '-'}\n`;
+      text += `Kelas : ${studentState.kelas}\n`;
+      text += `Terisi: ${filled}/${allInds.length} indikator\n`;
+      text += `Ringkasan: SAB(4)=${counts[4]}, BSH(3)=${counts[3]}, SB(2)=${counts[2]}, MB(1)=${counts[1]} | Indeks: ${avg}\n`;
+      if (studentState.reflection && studentState.reflection.trim()) {
+        text += `Refleksi: ${studentState.reflection.trim()}\n`;
+      }
+      if (link) {
+        text += `\n🔗 Klik Link Hasil (Otomatis Masuk Rekap Wali Kelas):\n${link}\n`;
+      } else {
+        text += `\n🔑 Kode Hasil SKL (Tempel di Tab Rekap Wali Kelas):\n${token}\n`;
+      }
+      return text;
+    }
+
+    function copySummaryText() {
+      const text = buildSummaryPlainText();
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ringkasan berhasil disalin! Silakan tempel di WhatsApp Wali Kelas.');
+      } catch (e) {
+        showToast('Gagal menyalin otomatis. Gunakan tombol WhatsApp.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function shareSummaryToWhatsApp() {
+      const text = encodeURIComponent(buildSummaryPlainText());
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+      showToast('Membuka WhatsApp dengan Link/Kode hasil kuesioner!', 'info');
+    }
+
+    function importFromPastedMessages() {
+      const box = document.getElementById('teacher-paste-input');
+      const raw = (box.value || '').trim();
+      if (!raw) {
+        showToast('Tempel pesan WhatsApp atau kode SKL1:... terlebih dahulu.', 'error');
+        return;
+      }
+
+      // Mendukung token langsung (SKL1:...) maupun yang ada di dalam URL (?hasil=SKL1%3A...)
+      let decodedText = raw;
+      try {
+        decodedText = raw.replace(/SKL1%3A/gi, 'SKL1:');
+      } catch (e) {}
+
+      const matches = decodedText.match(/SKL1:[A-Za-z0-9\-_]+/g) || [];
+      if (!matches.length) {
+        showToast('Tidak ditemukan kode hasil (SKL1:...) pada teks yang ditempel.', 'error');
+        return;
+      }
+
+      let imported = 0;
+      matches.forEach(tok => {
+        const rec = decodeStudentSubmissionToken(tok);
+        if (rec && upsertTeacherSubmission(rec)) imported++;
+      });
+
+      if (imported > 0) {
+        box.value = '';
+        renderTeacherTable();
+        showToast(`Berhasil membaca & memasukkan ${imported} hasil kuesioner siswa!`);
+      } else {
+        showToast('Kode ditemukan tetapi tidak valid. Pastikan kode tersalin utuh.', 'error');
+      }
+    }
+
+    function checkIncomingResultFromURL() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('hasil');
+        if (!token) return;
+
+        const rec = decodeStudentSubmissionToken(token);
+        if (rec && upsertTeacherSubmission(rec)) {
+          switchAppMode('walikelas');
+          renderTeacherTable();
+          showToast(`Hasil kuesioner "${rec.name}" (${rec.kelas}) otomatis masuk ke Rekap Wali Kelas!`);
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
+        }
+      } catch (e) {
+        console.error('Gagal memproses parameter URL hasil:', e);
+      }
+    }
+
+    function askResetStudentForm() {
+      openConfirm(
+        'Reset Jawaban Kuesioner?',
+        'Seluruh jawaban kuesioner pada perangkat ini akan dikosongkan agar bisa mulai ulang atau diisi oleh siswa lain. Lanjutkan?',
+        () => {
+          studentState.scores = {};
+          studentState.reflection = '';
+          activeDimCode = 'A';
+          filterUnansweredOnly = false;
+          saveDraft();
+          goToStudentStep(1);
+          showToast('Jawaban kuesioner berhasil dikosongkan.', 'info');
+        }
+      );
+    }
+
+    /* =========================================================================
+       MODE 2: REKAP & PENGGABUNGAN FILE KUESIONER UNTUK WALI KELAS
+       ========================================================================= */
+    function importStudentJSONFiles(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      let processed = 0;
+      let loadedCount = 0;
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const list = Array.isArray(parsed.students) ? parsed.students : [];
+            list.forEach(stu => {
+              if (!stu || !stu.name || !stu.kelas) return;
+              const record = {
+                name: stu.name,
+                nisn: stu.nisn || lookupOfficialNisn(stu.name),
+                kelas: stu.kelas,
+                scores: stu.scores || {},
+                reflection: stu.reflection || ''
+              };
+              if (upsertTeacherSubmission(record)) loadedCount++;
+            });
+          } catch (err) {
+            console.error('File tidak valid:', file.name, err);
+          } finally {
+            processed++;
+            if (processed === files.length) {
+              renderTeacherTable();
+              showToast(`${loadedCount} data kuesioner siswa berhasil dimuat!`);
+            }
+          }
+        };
+        reader.readAsText(file);
+      });
+      event.target.value = '';
+    }
+
+    function renderTeacherTable() {
+      const tbody = document.getElementById('teacher-table-tbody');
+      const bar = document.getElementById('teacher-summary-bar');
+
+      if (!teacherSubmissions.length) {
+        bar.classList.add('hidden');
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="11" style="text-align: center; padding: 28px; color: var(--slate-500);">
+              Belum ada file kuesioner siswa yang diunggah. Klik tombol <strong>Pilih File Kuesioner Siswa</strong> di atas.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      const uniqueClasses = [...new Set(teacherSubmissions.map(s => s.kelas))];
+      document.getElementById('teacher-summary-text').textContent =
+        `${teacherSubmissions.length} Siswa dimuat (${uniqueClasses.join(', ')})`;
+
+      tbody.innerHTML = teacherSubmissions.map((stu, idx) => {
+        const grade = getGradeFromClass(stu.kelas);
+        const inds = flattenIndicators(grade, 'ALL');
+        const c = { 4: 0, 3: 0, 2: 0, 1: 0 };
+        inds.forEach(i => {
+          const v = Number(stu.scores?.[i.id] || 0);
+          if (c[v] !== undefined) c[v]++;
+        });
+        const filled = c[4] + c[3] + c[2] + c[1];
+        const avg = filled ? ((c[4] * 4 + c[3] * 3 + c[2] * 2 + c[1] * 1) / filled).toFixed(2) : '-';
+
+        return `
+          <tr>
+            <td style="text-align: center; font-weight: 700; color: var(--slate-500);">${idx + 1}</td>
+            <td>
+              <div style="font-weight: 700; color: var(--slate-900);">${escapeHTML(stu.name)}</div>
+              <div style="font-size: 11px; color: var(--slate-500);">NISN: ${escapeHTML(stu.nisn || '-')}</div>
+            </td>
+            <td><span class="badge badge-blue">${escapeHTML(stu.kelas)}</span></td>
+            <td style="text-align: center; font-weight: 700;">${filled}/${inds.length}</td>
+            <td style="text-align: center; font-weight: 700; color: var(--emerald-800); background: #f0fdf4;">${c[4]}</td>
+            <td style="text-align: center; font-weight: 700; color: var(--blue-800); background: #eff6ff;">${c[3]}</td>
+            <td style="text-align: center; font-weight: 700; color: var(--amber-800); background: #fffbeb;">${c[2]}</td>
+            <td style="text-align: center; font-weight: 700; color: var(--rose-800); background: #fff1f2;">${c[1]}</td>
+            <td style="text-align: center; font-weight: 800;">${avg}</td>
+            <td style="max-width: 220px; font-size: 11.5px; color: var(--slate-600);">${escapeHTML(stu.reflection || '-')}</td>
+            <td style="text-align: right;">
+              <button class="btn btn-danger-soft btn-sm" onclick="removeTeacherSubmission(${idx})">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function removeTeacherSubmission(idx) {
+      teacherSubmissions.splice(idx, 1);
+      saveTeacherSubmissions();
+      renderTeacherTable();
+    }
+
+    function clearTeacherSubmissions() {
+      if (!teacherSubmissions.length) return;
+      openConfirm(
+        'Kosongkan Daftar Rekap?',
+        'Seluruh daftar kuesioner yang dimuat di halaman ini akan dibersihkan. Lanjutkan?',
+        () => {
+          teacherSubmissions = [];
+          saveTeacherSubmissions();
+          renderTeacherTable();
+          showToast('Daftar rekap dibersihkan.', 'info');
+        }
+      );
+    }
+
+    function exportCombinedForRaportJSON() {
+      if (!teacherSubmissions.length) return;
+      const payload = {
+        type: 'SKL_CLASS_SUBMISSION',
+        exportedAt: new Date().toISOString(),
+        students: teacherSubmissions
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Gabungan_Kuesioner_SKL_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File gabungan (.json) berhasil diunduh! Impor di RAPORT SKL SIT.html → Arsip & Cetak Ulang → Gabung File.');
+    }
+
+    function exportCombinedForRaportCSV() {
+      if (!teacherSubmissions.length) return;
+      // Kumpulkan seluruh ID indikator unik (superset) agar aman jika menggabungkan VII/VIII (83) dan IX (81)
+      const allIds = [];
+      const seen = new Set();
+      ['VII', 'VIII', 'IX'].forEach(g => {
+        flattenIndicators(g, 'ALL').forEach(ind => {
+          if (!seen.has(ind.id)) {
+            seen.add(ind.id);
+            allIds.push(ind.id);
+          }
+        });
+      });
+      const headers = ['Nama Siswa', 'NISN', 'Kelas', ...allIds];
+      const rows = teacherSubmissions.map(stu => {
+        const vals = allIds.map(id => stu.scores?.[id] || '');
+        return [stu.name, stu.nisn || '', stu.kelas, ...vals].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      });
+      const csv = '\uFEFF' + headers.map(h => `"${h}"`).join(',') + '\n' + rows.join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Gabungan_Ledger_Kuesioner_SKL_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File Ledger CSV berhasil diunduh! Impor di RAPORT SKL SIT.html → Impor Ledger CSV.');
+    }
+
+    /* =========================================================================
+       INISIALISASI APLIKASI
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('brand-logo-mount').innerHTML = LOGO_AL_ISHLAH_SVG;
+      loadDraft();
+      loadTeacherSubmissions();
+      renderIdentityStep();
+      renderTeacherTable();
+      checkIncomingResultFromURL();
+    });
+  </script>
+</body>
+</html>
